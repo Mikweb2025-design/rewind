@@ -12,7 +12,11 @@ your files, Rewind notices within seconds, freezes the attacking device and lets
 | **Rewind** | A timeline with an animated dial. Drag to a moment, preview (files coming back, older versions, newer files to the trash, renames undone), press *Rewind*. Every rewind can be undone. |
 | **Ransomware shield** | Watches every change: unusual volume, ransom file names (`.locked`, `.[id].lockbit`, …), ransom notes, and **encrypted content** (entropy and wrong magic bytes). On an attack it freezes the device or the account (read only), notifies the user and the admins and can send an email. |
 | **Activity** | What changed, when and from which device. An attack shows up as a red spike. |
-| **Admin** | Switch on/off, mode (warn only / freeze device / freeze account), thresholds, retention, alert email, accounts not watched, list of frozen accounts and incidents. |
+| **Decoy files** | Tripwires in every account (`!Rewind-canary (do not edit).pdf/.docx`). Ransomware encrypts everything it finds, so a single changed, renamed, deleted or encrypted decoy freezes the device at once, without waiting for volume. A decoy deleted in the web interface by the owner is only a warning and comes back immediately. Switch in the admin settings (on by default). |
+| **Rewind to… in the Files app** | Right-click any file or folder, pick a moment (1 hour, 1 day, 1 week, custom date), see the preview and rewind, without leaving Files. |
+| **Coverage check** | For admins: how far back a rewind can reach (version and trash retention, active apps, cron vs ajax, share of files with versions), with the recommended settings, and a weekly notification when it is not enough. |
+| **occ and Dashboard widget** | `occ rewind:status`, `occ rewind:restore <user> <path> <datetime> [--dry-run]`, `occ rewind:incidents [--unfreeze <user>]`; a Dashboard widget with shield state, last incident and last rewind. |
+| **Admin** | Switch on/off, mode (warn only / freeze device / freeze account), thresholds, retention, alert email, accounts not watched, decoys, list of frozen accounts and incidents. |
 
 Everything runs inside your Nextcloud: no external service, no telemetry. English, German, Italian.
 
@@ -80,6 +84,7 @@ bin/deploy-local.sh                       # copy into a local Docker Nextcloud (
 python3 bin/scenario-rewind.py            # change files, rewind, compare checksums, undo, compare again
 python3 bin/simulate-attack.py            # AES-encrypting ransomware over WebDAV: detect, freeze, rewind
 python3 bin/simulate-normal.py            # heavy normal use: must not raise an incident
+python3 bin/simulate-canary.py            # decoys: encrypted copy, overwrite, owner delete in the web interface
 ```
 
 See [docs/TESTING.md](docs/TESTING.md) for what was tested, how, and what was not.

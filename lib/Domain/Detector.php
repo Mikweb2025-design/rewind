@@ -13,13 +13,13 @@ final class Detector {
 	public const FREEZE = 70;
 
 	/**
-	 * @param array{writes:int,renames:int,deletes:int,creates:int,ransomNames:int,notes:int,encrypted:int} $w counts in the window
+	 * @param array{writes:int,renames:int,deletes:int,creates:int,ransomNames:int,notes:int,encrypted:int,canary?:int} $w counts in the window (canary = decoy files touched)
 	 * @param int $baseline events per window this account usually causes (median of its busy windows)
 	 * @param int $minEvents below this many events volume alone is never a signal
 	 * @return array{score:int,reasons:list<string>}
 	 */
 	public static function score(array $w, int $baseline = 0, int $minEvents = 50): array {
-		$w += ['writes' => 0, 'renames' => 0, 'deletes' => 0, 'creates' => 0, 'ransomNames' => 0, 'notes' => 0, 'encrypted' => 0];
+		$w += ['writes' => 0, 'renames' => 0, 'deletes' => 0, 'creates' => 0, 'ransomNames' => 0, 'notes' => 0, 'encrypted' => 0, 'canary' => 0];
 		$events = $w['writes'] + $w['renames'] + $w['deletes'] + $w['creates'];
 		$reasons = [];
 		$score = 0;
@@ -43,6 +43,11 @@ final class Detector {
 		if ($w['encrypted'] >= 3) {
 			$score += (int)min(40, 6 * $w['encrypted']);
 			$reasons[] = 'encrypted_content';
+		}
+		if ($w['canary'] >= 1) {
+			// a decoy file was changed, renamed, deleted or encrypted by a device: no volume needed
+			$score += 100;
+			$reasons[] = 'canary';
 		}
 		if ($w['deletes'] >= $minEvents / 2 && $w['creates'] + $w['renames'] >= $w['deletes'] / 2) {
 			$score += 10;

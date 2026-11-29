@@ -17,6 +17,7 @@ class Config {
 	public const DEFAULTS = [
 		'enabled' => true, 'mode' => 'observe', 'observe_level' => Detector::OBSERVE, 'freeze_level' => Detector::FREEZE,
 		'window' => 300, 'min_events' => 50, 'retention_days' => 90, 'email' => '', 'excluded_users' => [], 'installed_at' => 0,
+		'canary' => true, 'canary_folders' => ['Documents', 'Photos'],
 	];
 
 	public function __construct(private IAppConfig $cfg) {
@@ -74,6 +75,16 @@ class Config {
 				case 'email':
 					$v = trim((string)$v);
 					$v === '' || filter_var($v, FILTER_VALIDATE_EMAIL) ? $this->cfg->setValueString(self::APP, $k, $v) : $bad[] = $k;
+					break;
+				case 'canary':
+					$this->cfg->setValueBool(self::APP, $k, filter_var($v, FILTER_VALIDATE_BOOLEAN));
+					break;
+				case 'canary_folders':
+					// top-level folder names only
+					$list = is_string($v) ? preg_split('/\s*,\s*/', $v) : (array)$v;
+					$list = array_map(fn ($f) => trim(str_replace(['\\', '..'], '', (string)$f), " /"), $list);
+					$list = array_values(array_unique(array_filter($list, fn ($f) => $f !== '' && !str_contains($f, '/') && mb_strlen($f) <= 200)));
+					count($list) <= 10 ? $this->cfg->setValueArray(self::APP, $k, $list) : $bad[] = $k;
 					break;
 				case 'excluded_users':
 					$list = is_string($v) ? preg_split('/[\s,]+/', $v) : (array)$v;

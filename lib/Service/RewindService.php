@@ -9,6 +9,7 @@ namespace OCA\Rewind\Service;
 
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Versions\Versions\IVersionManager;
+use OCA\Rewind\Domain\Canary;
 use OCA\Rewind\Domain\RewindPlanner;
 use OCA\Rewind\Storage\FreezeWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -31,6 +32,7 @@ class RewindService {
 		private IncidentService $incidents,
 		private AlertService $alerts,
 		private LoggerInterface $logger,
+		private CanaryService $canary,
 	) {
 	}
 
@@ -46,16 +48,22 @@ class RewindService {
 		$plan = RewindPlanner::plan($this->journal->after($uid, $ts, $folder));
 		$user = $this->user($uid);
 		$ufolder = $this->root->getUserFolder($uid);
+		// decoy files are not part of the user's data: no noise in the preview, Rewind places missing ones again after the run
+		$steps = Canary::adjustPlan($plan['steps'], fn (string $p): bool => $ufolder->nodeExists(ltrim($p, '/')));
 		$trash = $this->trashItems($user);
 		$problems = 0;
-		foreach ($plan['steps'] as &$s) {
+		$out = [];
+		foreach ($steps as $s) {
 			$s['status'] = $this->check($s, $user, $ufolder, $trash, $ts);
+			if ($s['status'] !== 'ok' && $s['type'] === 'rollback' && Canary::isCanaryPath((string)$s['path'])) {
+				continue;
+			}
 			if ($s['status'] !== 'ok') {
 				$problems++;
 			}
+			$out[] = $s;
 		}
-		unset($s);
-		return $plan + ['problems' => $problems, 'total' => count($plan['steps']), 'from' => $ts];
+		return ['steps' => $out, 'counts' => RewindPlanner::count($out), 'problems' => $problems, 'total' => count($out), 'from' => $ts];
 	}
 
 	/** run the plan; returns the operation id */
@@ -89,6 +97,7 @@ class RewindService {
 			Journal::$op = null;
 			FreezeWrapper::$bypass = false;
 		}
+		$this->canary->ensure($uid);
 		$status = $failed === [] ? 'done' : ($done > 0 ? 'partial' : 'failed');
 		$q = $this->db->getQueryBuilder();
 		$q->update('rw_operation')->set('status', $q->createNamedParameter($status))->set('result', $q->createNamedParameter(json_encode(['done' => $done, 'failed' => array_slice($failed, 0, 200)])))
@@ -112,10 +121,14 @@ class RewindService {
 		return $r;
 	}
 
-	public function operations(string $uid, int $limit = 20): array {
+	/** @param ?string $uid null = every account (occ) */
+	public function operations(?string $uid, int $limit = 20): array {
 		$q = $this->db->getQueryBuilder();
-		$q->select('*')->from('rw_operation')->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->orderBy('id', 'DESC')->setMaxResults($limit);
-		return array_map(fn ($r) => ['id' => (int)$r['id'], 'folder' => (string)$r['folder'], 'target' => (int)$r['target_ts'], 'created' => (int)$r['created'],
+		$q->select('*')->from('rw_operation')->orderBy('id', 'DESC')->setMaxResults($limit);
+		if ($uid !== null) {
+			$q->where($q->expr()->eq('uid', $q->createNamedParameter($uid)));
+		}
+		return array_map(fn ($r) => ['id' => (int)$r['id'], 'uid' => (string)$r['uid'], 'folder' => (string)$r['folder'], 'target' => (int)$r['target_ts'], 'created' => (int)$r['created'],
 			'counts' => json_decode((string)$r['counts'], true) ?: [], 'status' => (string)$r['status']], $q->executeQuery()->fetchAll());
 	}
 
@@ -165,11 +178,14 @@ class RewindService {
 
 	private function version(IUser $user, \OCP\Files\Node $node, int $ts): ?object {
 		$best = null;
+		$versions = [];
 		foreach (\OC::$server->get(IVersionManager::class)->getVersionsForFile($user, $node) as $v) {
+			$versions[] = ['ts' => $v->getTimestamp(), 'size' => $v->getSize()];
 			if ($v->getTimestamp() <= $ts && ($best === null || $v->getTimestamp() > $best->getTimestamp())) {
 				$best = $v;
 			}
 		}
+		$this->logger->debug('RewindService: version lookup', ['app' => 'rewind', 'path' => $node->getPath(), 'target_ts' => $ts, 'versions' => $versions, 'best' => $best ? ['ts' => $best->getTimestamp(), 'size' => $best->getSize()] : null]);
 		return $best;
 	}
 

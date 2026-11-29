@@ -60,6 +60,26 @@ class AlertService {
 		}
 	}
 
+	/** weekly coverage check: notify the admins while it is bad, remove the notification once it is fixed */
+	public function coverage(bool $bad, array $problems): void {
+		$n = $this->notifications->createNotification();
+		$n->setApp('rewind')->setObject('coverage', 'server');
+		$this->notifications->markProcessed($n);
+		if (!$bad) {
+			return;
+		}
+		foreach ($this->groups->get('admin')?->getUsers() ?? [] as $a) {
+			try {
+				$n = $this->notifications->createNotification();
+				$n->setApp('rewind')->setUser($a->getUID())->setDateTime(new \DateTime())->setObject('coverage', 'server')
+					->setSubject('coverage_bad', ['problems' => implode(',', $problems)]);
+				$this->notifications->notify($n);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Rewind notification failed: ' . $e->getMessage(), ['app' => 'rewind']);
+			}
+		}
+	}
+
 	/** remove notifications of an incident (after rewind or dismissal) */
 	public function clear(int $incidentId): void {
 		$n = $this->notifications->createNotification();

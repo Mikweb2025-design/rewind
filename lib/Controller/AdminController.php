@@ -8,8 +8,11 @@ declare(strict_types=1);
 namespace OCA\Rewind\Controller;
 
 use OCA\Rewind\AppInfo\Application;
+use OCA\Rewind\Domain\Canary;
 use OCA\Rewind\Service\AlertService;
+use OCA\Rewind\Service\CanaryService;
 use OCA\Rewind\Service\Config;
+use OCA\Rewind\Service\CoverageService;
 use OCA\Rewind\Service\FreezeService;
 use OCA\Rewind\Service\IncidentService;
 use OCA\Rewind\Service\RewindService;
@@ -24,14 +27,25 @@ use OCP\IUserSession;
 /** Admin only (no NoAdminRequired attribute). */
 class AdminController extends Controller {
 	public function __construct(IRequest $request, private Config $config, private IncidentService $incidents, private FreezeService $freeze, private AlertService $alerts,
-		private IUserSession $session, private ITimeFactory $time, private IAppManager $apps) {
+		private IUserSession $session, private ITimeFactory $time, private IAppManager $apps,
+		private CanaryService $canary, private CoverageService $coverage) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
 	public function get(): JSONResponse {
 		return new JSONResponse(['config' => $this->config->all(), 'checks' => [
 			'versions' => $this->apps->isEnabledForAnyone('files_versions'), 'trashbin' => $this->apps->isEnabledForAnyone('files_trashbin'), 'api' => RewindService::available(),
-		], 'frozen' => $this->freeze->all(), 'incidents' => $this->incidents->list(null, 30)]);
+		], 'frozen' => $this->freeze->all(), 'incidents' => $this->incidents->list(null, 30),
+			'canary' => ['names' => Canary::NAMES, 'stats' => $this->canary->stats(), 'mine' => $this->canary->list($this->session->getUser()?->getUID() ?? '')]]);
+	}
+
+	public function coverage(): JSONResponse {
+		return new JSONResponse($this->coverage->report($this->time->getTime()));
+	}
+
+	/** place the missing decoys of every account now (otherwise the background job does it every 3 hours) */
+	public function canaries(): JSONResponse {
+		return new JSONResponse($this->canary->ensureAll());
 	}
 
 	public function save(): JSONResponse {

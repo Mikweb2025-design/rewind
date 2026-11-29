@@ -52,10 +52,22 @@ class IncidentService {
 		return $r['score'];
 	}
 
+	/** the owner touched a decoy file in the web interface: a warning (never a freeze), unless a real incident is already open */
+	public function warnCanary(string $uid, string $client, int $now, string $path): void {
+		$c = $this->config->all();
+		if (!$c['enabled'] || in_array($uid, $c['excluded_users'], true)) {
+			return;
+		}
+		$incident = $this->open($uid, $client, $now, $now - (int)$c['window'], (int)$c['observe_level'], ['canary_touched'], 1, [$path]);
+		if ($incident['new']) {
+			$this->alerts->incident($uid, $incident['id'], (int)$c['observe_level'], false, (string)$c['email']);
+		}
+	}
+
 	private function sample(string $uid, string $client, int $since): array {
 		$q = $this->db->getQueryBuilder();
 		$q->select('path')->from('rw_journal')->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->eq('client', $q->createNamedParameter($client)))
-			->andWhere($q->expr()->gte('ts', $q->createNamedParameter($since, IQueryBuilder::PARAM_INT)))->andWhere($q->expr()->gt($q->createFunction('(flags & 3)'), $q->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->gte('ts', $q->createNamedParameter($since, IQueryBuilder::PARAM_INT)))->andWhere($q->expr()->gt($q->createFunction('(flags & ' . (Journal::F_ENCRYPTED | Journal::F_RANSOM_NAME | Journal::F_CANARY) . ')'), $q->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
 			->orderBy('id', 'DESC')->setMaxResults(12);
 		return array_map(fn ($r) => (string)$r['path'], $q->executeQuery()->fetchAll());
 	}
@@ -92,7 +104,7 @@ class IncidentService {
 			$q->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->eq('client', $q->createNamedParameter($client)))
 				->andWhere($q->expr()->gte('ts', $q->createNamedParameter($since, IQueryBuilder::PARAM_INT)))->andWhere($q->expr()->isNull('op_id'));
 			if ($flagged) {
-				$q->andWhere($q->expr()->gt($q->createFunction('(flags & 7)'), $q->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+				$q->andWhere($q->expr()->gt($q->createFunction('(flags & ' . (Journal::F_ENCRYPTED | Journal::F_RANSOM_NAME | Journal::F_NOTE | Journal::F_CANARY) . ')'), $q->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
 			}
 			return $q;
 		};

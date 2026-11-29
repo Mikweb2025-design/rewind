@@ -8,6 +8,8 @@ declare(strict_types=1);
 namespace OCA\Rewind\Controller;
 
 use OCA\Rewind\AppInfo\Application;
+use OCA\Rewind\Domain\Canary;
+use OCA\Rewind\Service\CanaryService;
 use OCA\Rewind\Service\Config;
 use OCA\Rewind\Service\FreezeService;
 use OCA\Rewind\Service\IncidentService;
@@ -34,6 +36,7 @@ class ApiController extends Controller {
 		private Config $config,
 		private IRootFolder $root,
 		private ITimeFactory $time,
+		private CanaryService $canary,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -54,11 +57,15 @@ class ApiController extends Controller {
 		$oldest = $this->journal->oldest($uid);
 		$open = array_values(array_filter($this->incidents->list($uid, 20), fn ($i) => in_array($i['status'], ['open', 'frozen'], true)));
 		$frozen = $this->freeze->active($uid);
+		// new accounts get their decoys at once instead of waiting for the background job (cheap when they exist)
+		if ($frozen === []) {
+			$this->canary->ensure($uid);
+		}
 		return new JSONResponse([
 			'uid' => $uid, 'now' => $now, 'enabled' => (bool)$this->config->get('enabled'), 'mode' => $this->config->get('mode'),
 			'available' => RewindService::available(), 'journalFrom' => $oldest, 'frozen' => $frozen !== [], 'frozenAll' => array_reduce($frozen, fn ($c, $f) => $c || $f['client'] === null, false),
 			'incidents' => $open, 'recentIncidents' => array_slice($this->incidents->list($uid, 5), 0, 5), 'operations' => $this->rewind->operations($uid, 10),
-			'retentionDays' => $this->config->get('retention_days'),
+			'retentionDays' => $this->config->get('retention_days'), 'canary' => $this->canary->enabled(),
 		]);
 	}
 
@@ -96,10 +103,20 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function activity(string $folder = '/', int $days = 3): JSONResponse {
 		$now = $this->time->getTime();
-		$rows = $this->journal->recent($this->uid(), $now - max(1, min(90, $days)) * 86400, $now, self::folder($folder), 400);
+		$from = $now - max(1, min(90, $days)) * 86400;
+		$rows = $this->journal->recent($this->uid(), $from, $now, self::folder($folder), 400);
 		// group by device + action + 10 minute block
 		$g = [];
+		// canary trips older than the detector window (5 min) are noise from past incidents; hide them
+		$canaryCutoff = $now - 30;
 		foreach ($rows as $r) {
+			// decoy files are not the user's data: only show them when a device tripped one recently
+			if (Canary::isCanaryPath((string)$r['path'])) {
+				$flags = (int)$r['flags'];
+				if (($flags & Journal::F_CANARY) === 0 || (int)$r['ts'] < $canaryCutoff) {
+					continue;
+				}
+			}
 			$k = $r['client'] . '|' . $r['action'] . '|' . intdiv((int)$r['ts'], 600) . '|' . ($r['op_id'] === null ? 0 : 1);
 			$g[$k] ??= ['action' => $r['action'], 'ts' => (int)$r['ts'], 'ua' => (string)$r['ua'], 'ip' => (string)$r['ip'], 'count' => 0, 'flagged' => 0, 'sample' => [], 'rewind' => $r['op_id'] !== null];
 			$g[$k]['count']++;

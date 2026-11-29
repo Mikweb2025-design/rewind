@@ -30,6 +30,16 @@ class Notifier implements INotifier {
 			throw new UnknownNotificationException();
 		}
 		$p = $notification->getSubjectParameters();
+		if ($notification->getSubject() === 'coverage_bad') {
+			$texts = [
+				'de' => ['Rewind: Versionen oder Papierkorb reichen nicht für ein Zurückspulen', 'Öffne die Abdeckung in den Rewind-Einstellungen: dort stehen die empfohlenen Werte.'],
+				'it' => ['Rewind: versioni o cestino non bastano per riavvolgere', 'Apri la copertura nelle impostazioni di Rewind: trovi i valori consigliati.'],
+			][substr($languageCode, 0, 2)] ?? ['Rewind: versions or trash bin do not keep enough to rewind', 'Open the coverage check in the Rewind settings for the recommended values.'];
+			$notification->setParsedSubject($texts[0])->setParsedMessage($texts[1])
+				->setLink($this->urls->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => 'rewind']))
+				->setIcon($this->urls->getAbsoluteURL($this->urls->imagePath('rewind', 'app-dark.svg')));
+			return $notification;
+		}
 		$uid = (string)($p['uid'] ?? '');
 		$frozen = $notification->getSubject() === 'incident_frozen';
 		$texts = [

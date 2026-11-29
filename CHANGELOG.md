@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+* **Decoy files (tripwires):** `!Rewind-canary (do not edit).pdf/.docx` in the account root and the configured top-level folders. A device that changes, renames, deletes or encrypts one is frozen at once, no volume needed. A decoy deleted by the owner in the web interface is only a warning and is recreated immediately. Admin switch (on by default), background job that puts missing decoys back, decoys hidden from previews, journal and Activity.
+* **"Rewind to…" in the Files app:** right-click a file or folder, pick 1 hour / 1 day / 1 week / a custom date, see the preview and rewind without leaving Files.
+* **Coverage check for admins:** version and trash retention, active apps, cron vs ajax, share of files with versions, how far back a rewind can reach, recommended settings, and a weekly notification when coverage is poor.
+* **occ and Dashboard widget:** `rewind:status`, `rewind:restore <user> <path> <datetime> [--dry-run]`, `rewind:incidents [--unfreeze <user>]`; a widget with shield state, last incident and last rewind.
+* Decoy files are byte-stable and only written when missing or different (no version churn).
+
 ## 0.1.5
 
 * App Store listing: screenshot links now use the `github.com/.../raw/` form so the App Store image proxy can load them.

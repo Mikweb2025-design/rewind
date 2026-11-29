@@ -5,12 +5,15 @@ BASE = os.environ.get('NC_URL', 'http://localhost:8089')
 
 
 class Client:
-    def __init__(self, user, pw):
+    def __init__(self, user, pw, ua=None):
         self.user = user
         self.auth = 'Basic ' + base64.b64encode(f'{user}:{pw}'.encode()).decode()
+        self.ua = ua
 
     def req(self, method, url, data=None, headers=None, ok=(200, 201, 204, 207)):
         h = {'Authorization': self.auth, 'OCS-APIRequest': 'true'}
+        if self.ua:
+            h['User-Agent'] = self.ua
         h.update(headers or {})
         r = urllib.request.Request(url if url.startswith('http') else BASE + url, data=data, method=method, headers=h)
         try:

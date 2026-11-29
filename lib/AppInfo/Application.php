@@ -7,7 +7,9 @@ declare(strict_types=1);
 
 namespace OCA\Rewind\AppInfo;
 
+use OCA\Rewind\Dashboard\RewindWidget;
 use OCA\Rewind\Listener\FileEventListener;
+use OCA\Rewind\Listener\LoadFilesScriptsListener;
 use OCA\Rewind\Listener\UserDeletedListener;
 use OCA\Rewind\Notification\Notifier;
 use OCA\Rewind\Service\Config;
@@ -41,6 +43,9 @@ class Application extends App implements IBootstrap {
 			$context->registerEventListener($e, FileEventListener::class);
 		}
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+		// "Rewind to…" in the Files app (string: the class belongs to the files app)
+		$context->registerEventListener('OCA\\Files\\Event\\LoadAdditionalScriptsEvent', LoadFilesScriptsListener::class);
+		$context->registerDashboardWidget(RewindWidget::class);
 	}
 
 	public function boot(IBootContext $context): void {

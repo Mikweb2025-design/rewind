@@ -23,5 +23,7 @@ return [
 		['name' => 'admin#incidents', 'url' => '/admin/incidents', 'verb' => 'GET'],
 		['name' => 'admin#unfreeze', 'url' => '/admin/unfreeze', 'verb' => 'POST'],
 		['name' => 'admin#test', 'url' => '/admin/test', 'verb' => 'POST'],
+		['name' => 'admin#coverage', 'url' => '/admin/coverage', 'verb' => 'GET'],
+		['name' => 'admin#canaries', 'url' => '/admin/canaries', 'verb' => 'POST'],
 	],
 ];

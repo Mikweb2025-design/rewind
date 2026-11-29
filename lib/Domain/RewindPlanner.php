@@ -64,7 +64,10 @@ final class RewindPlanner {
 					$key = $id ?? $e['path'];
 					if (!isset($rolled[$key])) {
 						$rolled[$key] = true;
-						$steps[] = ['type' => 'rollback', 'path' => $e['path'], 'file_id' => $id, 'ts' => $e['ts']];
+						// derivative files (e.g. canary.pdf.locked) are new files created by ransomware, not modifications
+						// they should be trashed, not rolled back
+						$type = Canary::isDerivative(basename($e['path'])) ? 'trash' : 'rollback';
+						$steps[] = ['type' => $type, 'path' => $e['path'], 'file_id' => $id, 'ts' => $e['ts']];
 					}
 					break;
 			}
@@ -78,11 +81,16 @@ final class RewindPlanner {
 		}
 		$steps = array_values(array_filter($steps, fn ($s) => !($s['type'] === 'rollback' && $s['file_id'] !== null && isset($trashIds[$s['file_id']]))));
 
+		return ['steps' => $steps, 'counts' => self::count($steps)];
+	}
+
+	/** @return array<string,int> number of steps per type */
+	public static function count(array $steps): array {
 		$counts = ['rename' => 0, 'restore' => 0, 'trash' => 0, 'rollback' => 0];
 		foreach ($steps as $s) {
 			$counts[$s['type']]++;
 		}
-		return ['steps' => $steps, 'counts' => $counts];
+		return $counts;
 	}
 
 	/** is a path inside a folder (folder "/" = everything) */

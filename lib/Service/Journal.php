@@ -15,6 +15,10 @@ class Journal {
 	public const F_ENCRYPTED = 1;
 	public const F_RANSOM_NAME = 2;
 	public const F_NOTE = 4;
+	/** a decoy file was touched by a device (attack) */
+	public const F_CANARY = 8;
+	/** a decoy file was touched by its owner in the web interface (warning only) */
+	public const F_CANARY_SOFT = 16;
 	/** operation id stamped on events caused by a rewind (set by RewindService while it runs) */
 	public static ?int $op = null;
 
@@ -75,7 +79,7 @@ class Journal {
 			return (int)$q->executeQuery()->fetchOne();
 		};
 		return ['writes' => $by['write'] ?? 0, 'renames' => $by['rename'] ?? 0, 'deletes' => $by['delete'] ?? 0, 'creates' => ($by['create'] ?? 0) + ($by['copy'] ?? 0),
-			'encrypted' => $flag(self::F_ENCRYPTED), 'ransomNames' => $flag(self::F_RANSOM_NAME), 'notes' => $flag(self::F_NOTE)];
+			'encrypted' => $flag(self::F_ENCRYPTED), 'ransomNames' => $flag(self::F_RANSOM_NAME), 'notes' => $flag(self::F_NOTE), 'canary' => $flag(self::F_CANARY)];
 	}
 
 	/** (uid, client) pairs with recent suspicious flags or high volume, for the safety net job */
@@ -144,6 +148,17 @@ class Journal {
 			$q->andWhere($q->expr()->like('path', $q->createNamedParameter($this->db->escapeLikeParameter($f) . '/%')));
 		}
 		return $q->executeQuery()->fetchAll();
+	}
+
+	/** first journal entry per account (coverage panel) */
+	public function oldestPerUser(): array {
+		$q = $this->db->getQueryBuilder();
+		$q->select('uid')->selectAlias($q->func()->min('ts'), 'first')->from('rw_journal')->groupBy('uid');
+		$out = [];
+		foreach ($q->executeQuery()->fetchAll() as $r) {
+			$out[(string)$r['uid']] = (int)$r['first'];
+		}
+		return $out;
 	}
 
 	public function oldest(string $uid): ?int {
