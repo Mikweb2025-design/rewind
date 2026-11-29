@@ -55,6 +55,12 @@ class FreezeService {
 		$n = $q->update('rw_freeze')->set('ended', $q->createNamedParameter($now, IQueryBuilder::PARAM_INT))
 			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->isNull('ended'))->executeStatement();
 		unset(self::$cache[$uid]);
+		if ($n > 0) {
+			// nothing is frozen any more: its incidents stay open (rewind or dismiss them) but no longer show "frozen"
+			$u = $this->db->getQueryBuilder();
+			$u->update('rw_incident')->set('status', $u->createNamedParameter('open'))
+				->where($u->expr()->eq('uid', $u->createNamedParameter($uid)))->andWhere($u->expr()->eq('status', $u->createNamedParameter('frozen')))->executeStatement();
+		}
 		return $n;
 	}
 

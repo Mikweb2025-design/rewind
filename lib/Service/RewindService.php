@@ -50,6 +50,12 @@ class RewindService {
 		$ufolder = $this->root->getUserFolder($uid);
 		// decoy files are not part of the user's data: no noise in the preview, Rewind places missing ones again after the run
 		$steps = Canary::adjustPlan($plan['steps'], fn (string $p): bool => $ufolder->nodeExists(ltrim($p, '/')));
+		try {
+			if ($folder !== '/' && $ufolder->get(ltrim($folder, '/')) instanceof \OCP\Files\Folder) {
+				$steps = RewindPlanner::keepRoot($steps, $folder);
+			}
+		} catch (\Throwable) {
+		}
 		$trash = $this->trashItems($user);
 		$problems = 0;
 		$out = [];

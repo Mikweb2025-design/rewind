@@ -44,6 +44,17 @@ ok(F.moment('custom', 0, F.localInput(1764400000)) === 1764400000 - (1764400000 
 ok(F.moment('custom', 0, 'nonsense') === null && F.moment('custom', 0, '') === null && F.moment('x', 0) === null, 'invalid moments');
 ok(typeof F.action.displayName === 'function' && typeof F.action.iconSvgInline === 'function' && typeof F.action.exec === 'function' && typeof F.action.enabled === 'function' && F.action.id === 'rewind-to', 'action shape accepted by @nextcloud/files');
 ok(/^<svg/.test(F.action.iconSvgInline()) && F.action.displayName([node()], view) === S.en.fa_action, 'icon and label');
+// registries: files 3 (array) and files 4 (Nextcloud 33+: Map in _nc_files_scope.v4_0, event on its registry), sidebar actions
+{
+  const w = { CustomEvent: function (n, o) { this.type = n; this.detail = o.detail; } }; F.register(w, F.action, F.sidebarAction);
+  ok(w._nc_fileactions.length === 1 && w._nc_files_scope.v4_0.fileActions.get('rewind-to') === F.action, 'registered in files 3 and files 4 registries');
+  ok(w._nc_files_scope.v4_0.filesSidebarActions.get('rewind-to') === F.sidebarAction, 'registered as sidebar action');
+  const seen = []; const w2 = { CustomEvent: w.CustomEvent, _nc_fileactions: [F.action], _nc_files_scope: { v4_0: { fileActions: new Map([['x', {}]]), registry: { dispatchTypedEvent: (n, e) => seen.push(n + ':' + e.detail.id) } } } };
+  F.register(w2, F.action, F.sidebarAction); F.register(w2, F.action, F.sidebarAction);
+  ok(w2._nc_fileactions.length === 1 && w2._nc_files_scope.v4_0.fileActions.size === 2 && seen.join() === 'register:action:rewind-to', 'existing registries kept, no duplicates, mounted list notified once');
+  ok(F.ctx([{ node: node(), folder: {}, view: view }]).nodes[0].basename === 'a.txt' && F.sidebarAction.enabled({ node: node(), view: view }) === false, 'sidebar context { node } (no user in node -> disabled)');
+  for (const k of ['id', 'displayName', 'iconSvgInline', 'enabled', 'onClick']) { ok(k in F.sidebarAction, 'sidebar action has ' + k); }
+}
 
 // dashboard widget
 const D = require(path.join(root, 'js/rw-dashboard.js'));

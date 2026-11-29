@@ -93,6 +93,20 @@ final class RewindPlanner {
 		return $counts;
 	}
 
+	/**
+	 * Rewinding a folder rewinds what is inside it: the folder itself is never trashed or renamed away (it may have been
+	 * created or renamed after the moment, e.g. "Documents" made by the first login). Rewinding a single file keeps every step.
+	 * @param list<array<string,mixed>> $steps
+	 * @return list<array<string,mixed>>
+	 */
+	public static function keepRoot(array $steps, string $folder): array {
+		$folder = '/' . trim($folder, '/');
+		if ($folder === '/') {
+			return $steps;
+		}
+		return array_values(array_filter($steps, fn ($s) => !(($s['type'] === 'trash' && $s['path'] === $folder) || ($s['type'] === 'rename' && $s['from'] === $folder))));
+	}
+
 	/** is a path inside a folder (folder "/" = everything) */
 	public static function inside(string $folder, string $path): bool {
 		$folder = '/' . trim($folder, '/');

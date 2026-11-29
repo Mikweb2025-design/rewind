@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+* **Fix: "Rewind to…" now appears in the Files app of Nextcloud 33, 34 and 35.** Since Nextcloud 33 the Files app reads its actions from a new registry (@nextcloud/files 4); the action is registered there as well as in the old one (Nextcloud 31 and 32). On 33+ it is also in the "Actions" menu of the sidebar.
+* **Fix: coverage check, `occ rewind:status` and the admin page failed on Nextcloud 31** (an API that only exists since 32).
+* Decoy files are written below the file system layer: placing them no longer shows up in the Activity stream ("You created !Rewind-canary…") or in the versions of the user. Rewind no longer creates the configured decoy folders (Documents, Photos) in accounts that do not have them.
+* Rewinding a folder never trashes or renames the folder itself (e.g. "Documents" created at the first login), only what is inside it.
+* After an unfreeze (web, admin or `occ rewind:incidents --unfreeze`) the incident stays open for a rewind or dismissal but no longer shows the account as frozen (widget and app page said "frozen").
+* Removed leftover debug logging that wrote a warning to nextcloud.log for every file event.
+
 ## 0.2.0
 
 * **Decoy files (tripwires):** `!Rewind-canary (do not edit).pdf/.docx` in the account root and the configured top-level folders. A device that changes, renames, deletes or encrypts one is frozen at once, no volume needed. A decoy deleted by the owner in the web interface is only a warning and is recreated immediately. Admin switch (on by default), background job that puts missing decoys back, decoys hidden from previews, journal and Activity.

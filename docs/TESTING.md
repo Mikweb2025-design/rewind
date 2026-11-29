@@ -22,6 +22,7 @@ Helper scripts talk to the instance over WebDAV and the app's API.
 | `bin/scenario-rewind.py` | 30 files in a folder with a subfolder; remember checksums at moment T; then overwrite 10, rename 5, delete 5, add 5 new, move 1; preview; rewind to T; compare every checksum; undo; compare again | Preview `rename 6, restore 5, trash 5, rollback 10`, no problems. State at T restored exactly, undo restores the state before the rewind exactly. Repeated 5 times, stable. |
 | `bin/simulate-attack.py` | Ransomware over WebDAV: download each file, encrypt it with AES, upload `<name>.locked`, delete the original, drop a ransom note; then rewind to before the attack | Stopped after 2 to 4 of 60 files, 1.7 to 3.6 seconds after the first encryption (HTTP 403 on the next write). All 60 files restored with identical checksums. Account can write again after unfreezing. |
 | `bin/simulate-normal.py` | Heavy normal use: 120 uploads (real-looking jpg and zip headers, text), 60 renames, 40 saves of the same document | 0 incidents, not frozen. |
+| `bin/simulate-canary.py` | Decoy files: (A) a device writes an encrypted copy of a decoy, (B) a device overwrites a decoy in place, (C) the owner deletes a decoy in the browser | A and B: frozen after 1 change, score 100, the rewind removes the copy / brings the original content back. C: only a warning, the decoy is back at once, writing still works. |
 
 Modes `observe` (only warn), `client` (freeze the device) and `user` (freeze the account) were each run: observe raises an incident and does not block, client and user block and restore.
 
@@ -30,6 +31,7 @@ Modes `observe` (only warn), `client` (freeze the device) and `user` (freeze the
 * Nextcloud 32 (Docker, SQLite): all of the above, plus the web interface in a browser (desktop and phone width): shield states, incident banner, timeline, preview, rewind animation, result, unfreeze, admin page.
 * Nextcloud 31 (minimum supported version), clean install from the packed `rewind-<version>.tar.gz`: scenario, normal use and attack in all modes.
 * Nextcloud 32 with **S3 as primary storage** (`adobe/s3mock`) and **Redis** as distributed cache and file locking: scenario (rewind and undo), normal use and attack all pass without code changes.
+* 0.2.1 on **Nextcloud 31, 32, 33 and 35** (35.0.3), with a headless Chrome logged in: the "Rewind to…" action in the right-click menu and the "…" menu (and in the sidebar "Actions" menu on 33+), the dialog (presets, custom moment, preview, rewind, link to the app) including a real rewind, the admin coverage panel, the Dashboard widget; all four scripts above and every `occ rewind:*` command. Nextcloud 31 was upgraded 0.1.5 → 0.2.0 → 0.2.1 in place.
 * **External storage** (Files external, local type) and shares: freeze blocks writes and deletes (HTTP 403) while reading stays possible; the rewind preview works there.
 
 ## 4. Bugs the tests found (and fixed)
@@ -39,12 +41,14 @@ Modes `observe` (only warn), `client` (freeze the device) and `user` (freeze the
 * The "go back to before the attack" time was taken from an older incident: incidents are now closed per burst and start at the first suspicious event of the current burst.
 * Files of every new account (`Templates/*.odg`, zip containers) were flagged as encrypted: container formats are judged by magic bytes only.
 * Undo missed changes made through the versions and trash backends, which fire no file events: the rewind now writes them to the journal.
+* "Rewind to…" was missing in the Files app of Nextcloud 33+: @nextcloud/files 4 reads file actions from `window._nc_files_scope.v4_0.fileActions` instead of `window._nc_fileactions`. The action is now registered in both (0.2.1).
+* The coverage check and the admin page failed on Nextcloud 31 (`isEnabledForAnyone()` exists since 32) (0.2.1).
 * The result animation disappeared when the page reloaded behind it, and the page did not scroll inside the Nextcloud layout.
 
 ## 5. Not tested yet
 
 * A real S3 bucket (AWS, IONOS, MinIO) and S3 as an external storage type; the S3 service used here is a simulator.
-* Nextcloud 33 to 35, group folders, end-to-end encryption, very large rewinds (tens of thousands of files).
+* Nextcloud 34 (its files bundle uses the same registry as 33 and 35), group folders, end-to-end encryption, very large rewinds (tens of thousands of files).
 * Real ransomware samples: the simulator encrypts and renames like common families, but detection of every family cannot be promised.
 * Real Nextcloud desktop and mobile clients (the tests use WebDAV like those clients do).
 

@@ -21,6 +21,7 @@
     var a = args[0];
     if (Array.isArray(a)) { return { nodes: a, view: args[1] }; }
     if (a && Array.isArray(a.nodes)) { return { nodes: a.nodes, view: a.view }; }
+    if (a && a.node && typeof a.node === 'object') { return { nodes: [a.node], view: a.view }; }
     if (a && typeof a === 'object') { return { nodes: [a], view: args[1] }; }
     return { nodes: [], view: args[1] };
   }
@@ -167,8 +168,48 @@
     exec: function () { var c = ctx(arguments); if (c.nodes[0]) { open(c.nodes[0]); } return Promise.resolve(null); },
   };
 
-  root.RW_FILES_TEST = { ctx: ctx, nodePath: nodePath, usable: usable, moment: moment, localInput: localInput, action: action };
+  /**
+   * Put the action into every registry the Files app may read (what registerFileAction() of @nextcloud/files does, without a bundler):
+   * - @nextcloud/files 3 (Nextcloud 28-32): the array window._nc_fileactions
+   * - @nextcloud/files 4 (Nextcloud 33+): the Map window._nc_files_scope.v4_0.fileActions, plus a "register:action" event on the
+   *   scope registry so an already mounted file list picks it up; the sidebar action goes into .filesSidebarActions
+   */
+  function register(w, a, sb) {
+    w._nc_fileactions = w._nc_fileactions || [];
+    if (!w._nc_fileactions.some(function (x) { return x && x.id === a.id; })) { w._nc_fileactions.push(a); }
+    var scope = w._nc_files_scope = w._nc_files_scope || {};
+    scope.v4_0 = scope.v4_0 || {};
+    Object.keys(scope).forEach(function (k) {
+      var s = scope[k];
+      if (!/^v\d+_\d+$/.test(k) || !s || typeof s !== 'object' || /^v[0-3]_/.test(k)) { return; }
+      if (sb) {
+        if (!(s.filesSidebarActions instanceof Map)) { s.filesSidebarActions = new Map(); }
+        if (!s.filesSidebarActions.has(sb.id)) { s.filesSidebarActions.set(sb.id, sb); }
+      }
+      if (!(s.fileActions instanceof Map)) { s.fileActions = new Map(); }
+      if (s.fileActions.has(a.id)) { return; }
+      s.fileActions.set(a.id, a);
+      var r = s.registry;
+      try {
+        if (r && typeof w.CustomEvent === 'function') {
+          var ev = new w.CustomEvent('register:action', { detail: a });
+          if (typeof r.dispatchTypedEvent === 'function') { r.dispatchTypedEvent('register:action', ev); } else if (typeof r.dispatchEvent === 'function') { r.dispatchEvent(ev); }
+        }
+      } catch (e) { /* the list reads the Map when it mounts */ }
+    });
+  }
+
+  /** the same action in the "Actions" menu of the sidebar (Nextcloud 33+: context { node, folder, view }) */
+  var sidebarAction = {
+    id: 'rewind-to',
+    order: 65,
+    displayName: function () { return t('fa_action'); },
+    iconSvgInline: function () { return ICON; },
+    enabled: function () { var c = ctx(arguments); return usable(c.nodes, c.view, uid()); },
+    onClick: function () { var c = ctx(arguments); if (c.nodes[0]) { open(c.nodes[0]); } },
+  };
+
+  root.RW_FILES_TEST = { ctx: ctx, nodePath: nodePath, usable: usable, moment: moment, localInput: localInput, action: action, sidebarAction: sidebarAction, register: register };
   if (typeof module !== 'undefined') { module.exports = root.RW_FILES_TEST; return; }
-  root._nc_fileactions = root._nc_fileactions || [];
-  if (!root._nc_fileactions.some(function (a) { return a && a.id === action.id; })) { root._nc_fileactions.push(action); }
+  register(root, action, sidebarAction);
 }(typeof window !== 'undefined' ? window : globalThis));

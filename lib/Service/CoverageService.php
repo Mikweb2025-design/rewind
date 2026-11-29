@@ -31,14 +31,19 @@ class CoverageService {
 
 	public function facts(int $now): array {
 		return [
-			'versions_app' => $this->apps->isEnabledForAnyone('files_versions'),
-			'trash_app' => $this->apps->isEnabledForAnyone('files_trashbin'),
+			'versions_app' => self::appEnabled($this->apps, 'files_versions'),
+			'trash_app' => self::appEnabled($this->apps, 'files_trashbin'),
 			'versions' => (string)$this->system->getSystemValue('versions_retention_obligation', 'auto'),
 			'trash' => (string)$this->system->getSystemValue('trashbin_retention_obligation', 'auto'),
 			'cron_mode' => $this->core('backgroundjobs_mode', 'ajax'),
 			'last_cron' => (int)$this->core('lastcron', '0'),
 			'now' => $now,
 		];
+	}
+
+	/** enabled for at least one account: isEnabledForAnyone() exists since Nextcloud 32, isInstalled() means the same before */
+	public static function appEnabled(IAppManager $apps, string $id): bool {
+		return method_exists($apps, 'isEnabledForAnyone') ? $apps->isEnabledForAnyone($id) : $apps->isInstalled($id);
 	}
 
 	/** @return array evaluation of Domain\Coverage plus per account rows (largest accounts first, at most $limit) */

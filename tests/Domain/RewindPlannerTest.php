@@ -80,4 +80,11 @@ final class RewindPlannerTest extends TestCase {
 		$this->assertTrue(RewindPlanner::inside('/Docs/', '/Docs'));
 		$this->assertFalse(RewindPlanner::inside('/Docs', '/Docs2/x.txt'));
 	}
+
+	public function testRewindingAFolderNeverTrashesOrMovesTheFolderItself(): void {
+		$p = RewindPlanner::plan([$this->ev('create', '/Docs', 10, 1), $this->ev('create', '/Docs/a.txt', 11, 2), $this->ev('rename', '/Docs', 12, 1, '/Old')]);
+		$steps = RewindPlanner::keepRoot($p['steps'], '/Docs/');
+		$this->assertSame([['trash', '/Docs/a.txt']], array_map(fn ($s) => [$s['type'], $s['path']], $steps));
+		$this->assertCount(count($p['steps']), RewindPlanner::keepRoot($p['steps'], '/'));
+	}
 }

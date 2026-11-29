@@ -40,17 +40,12 @@ class FileEventListener implements IEventListener {
 
 	public function __construct(private Journal $journal, private Config $config, private IncidentService $incidents, private IUserSession $session, private IRequest $request, private LoggerInterface $logger,
 		private CanaryService $canary, private FreezeService $freeze) {
-		$this->logger->warning('FileEventListener: constructed', ['app' => 'rewind']);
 	}
 
 	public function handle(Event $event): void {
-		$this->logger->warning('FileEventListener: handle', ['app' => 'rewind', 'event' => get_class($event), 'enabled' => $this->config->get('enabled'), 'placing' => CanaryService::$placing]);
 		$placing = CanaryService::$placing;
+		// Rewind placing its own decoy files: not a change of the user
 		if (!$this->config->get('enabled') || $placing) {
-			// Rewind placing its own decoy files: not a change of the user
-			if ($placing) {
-				$this->logger->info('FileEventListener: skipping event due to CanaryService::placing', ['app' => 'rewind', 'event' => get_class($event)]);
-			}
 			return;
 		}
 		try {
@@ -62,7 +57,6 @@ class FileEventListener implements IEventListener {
 	}
 
 	private function dispatch(Event $event): void {
-		$this->logger->warning('FileEventListener: dispatch', ['app' => 'rewind', 'event' => get_class($event)]);
 		if ($event instanceof BeforeNodeDeletedEvent) {
 			$n = $event->getNode();
 			try {
@@ -106,8 +100,6 @@ class FileEventListener implements IEventListener {
 		if ($this->freeze->isFrozen($uid, $client)) {
 			return;
 		}
-		// DEBUG: log all recorded events
-		$this->logger->warning('FileEventListener: record', ['app' => 'rewind', 'action' => $action, 'path' => $path, 'uid' => $uid, 'client' => $client]);
 		$oldPath = null;
 		if ($old !== null) {
 			$o = self::split($old->getPath());

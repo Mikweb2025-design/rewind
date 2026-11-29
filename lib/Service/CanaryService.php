@@ -59,14 +59,7 @@ class CanaryService {
 							continue;
 						}
 					}
-					$file = $dir->newFile($name, $data);
-					if ($file instanceof File && !$exists) {
-						// a fresh decoy gets one earlier version at once (the versions app only stores on update)
-						try {
-							$file->putContent($data);
-						} catch (\Throwable) {
-						}
-					}
+					$this->write($dir, $name, $data);
 					$made++;
 				}
 			}
@@ -77,6 +70,20 @@ class CanaryService {
 			FreezeWrapper::$bypass = $bypass;
 		}
 		return $made;
+	}
+
+	/**
+	 * Write a decoy straight into the storage and update the file cache. Going below the view (no file hooks) keeps the
+	 * placing out of the Activity stream, the Rewind journal and the versions of the user: it is not a change the user made.
+	 * Storage wrappers (encryption, quota) still apply.
+	 */
+	private function write(Folder $dir, string $name, string $data): void {
+		$storage = $dir->getStorage();
+		$internal = ltrim($dir->getInternalPath() . '/' . $name, '/');
+		if ($storage->file_put_contents($internal, $data) === false) {
+			throw new \RuntimeException('cannot write ' . $internal);
+		}
+		$storage->getUpdater()->update($internal);
 	}
 
 	/** existing decoys of one account, relative paths */
@@ -129,13 +136,8 @@ class CanaryService {
 				$n = $uf->get($f);
 				return $n instanceof Folder && $n->getMountPoint()->getMountPoint() === $mount && $n->isCreatable();
 			} catch (\Throwable) {
-				// folder doesn't exist: create it if it's a standard folder
-				try {
-					$n = $uf->newFolder($f);
-					return $n instanceof Folder && $n->getMountPoint()->getMountPoint() === $mount && $n->isCreatable();
-				} catch (\Throwable) {
-					return false;
-				}
+				// only folders the user has: Rewind never creates folders in an account
+				return false;
 			}
 		});
 		foreach ($locations as $loc) {

@@ -34,7 +34,7 @@ class AdminController extends Controller {
 
 	public function get(): JSONResponse {
 		return new JSONResponse(['config' => $this->config->all(), 'checks' => [
-			'versions' => $this->apps->isEnabledForAnyone('files_versions'), 'trashbin' => $this->apps->isEnabledForAnyone('files_trashbin'), 'api' => RewindService::available(),
+			'versions' => CoverageService::appEnabled($this->apps, 'files_versions'), 'trashbin' => CoverageService::appEnabled($this->apps, 'files_trashbin'), 'api' => RewindService::available(),
 		], 'frozen' => $this->freeze->all(), 'incidents' => $this->incidents->list(null, 30),
 			'canary' => ['names' => Canary::NAMES, 'stats' => $this->canary->stats(), 'mine' => $this->canary->list($this->session->getUser()?->getUID() ?? '')]]);
 	}
