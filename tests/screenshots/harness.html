@@ -27,7 +27,7 @@
   var params = new URLSearchParams(location.search), state = params.get('state') || 'ok';
   document.documentElement.className = 'state-' + state;
   var now = Math.floor(Date.now() / 1000), H = 3600;
-  var attack = state === 'attack' || state === 'rewinding' || state === 'done';
+  var attack = state === 'attack' || state === 'rewinding' || state === 'done' || state === 'compare';
   var started = now - 95;
   var incident = { id: 7, uid: 'anna', client: 'abc', ua: 'Mozilla/5.0 (Windows NT 10.0) mirall/3.13.1', ip: '192.168.1.42', started: started, lastSeen: now - 60, score: 92, files: 214,
     reasons: ['volume', 'ransom_names', 'ransom_note', 'encrypted_content'], sample: [], status: 'frozen', opId: null };
@@ -45,7 +45,38 @@
     incidents: attack ? [incident] : [], recentIncidents: [],
     operations: state === 'done' ? [{ id: 3, folder: '/', target: started - 1, created: now - 20, counts: { restore: 6, trash: 7 }, status: 'done' }] : [
       { id: 2, folder: '/Documents/Taxes', target: now - 9 * 86400, created: now - 8 * 86400, counts: { rollback: 4, rename: 2 }, status: 'done' },
-      { id: 1, folder: '/Photos/2026', target: now - 20 * 86400, created: now - 19 * 86400, counts: { restore: 12 }, status: 'undone' }], retentionDays: 90 };
+      { id: 1, folder: '/Photos/2026', target: now - 20 * 86400, created: now - 19 * 86400, counts: { restore: 12 }, status: 'undone' }], retentionDays: 90, canary: true,
+    drill: { id: 5, uid: 'anna', ts: now - 2 * 86400, sampled: 30, ok: 27, bad: 0, neutral: 3, score: 100, level: 'good', oldest: now - 17 * 86400, byOutcome: { ok: 27, no_history: 3 } } };
+  if (state === 'report') { status.recentIncidents = [Object.assign({}, incident, { status: 'rewound', opId: 3, started: now - 3 * 86400 - 3600, lastSeen: now - 3 * 86400 - 3480 }),
+    { id: 4, uid: 'anna', client: 'x', ua: 'Mozilla/5.0 (Macintosh) Firefox/130', ip: '10.0.0.7', started: now - 12 * 86400, lastSeen: now - 12 * 86400, score: 40, files: 1, reasons: ['canary_touched'], sample: [], status: 'dismissed', opId: null }]; }
+  var drillFiles = ['/Documents/Taxes/2025/return.pdf', '/Documents/budget-2027.ods', '/Photos/Camera/IMG_2041.jpg', '/Projects/Offer.odt', '/Family/letter-4.txt', '/Notes/ideas.md', '/Photos/Camera/IMG_1988.jpg', '/Projects/plan.xlsx']
+    .map(function (p, i) { return { path: p, kind: i === 6 ? 'trash' : (i === 5 ? 'current' : 'version'), outcome: i === 5 ? 'no_history' : 'ok', ts: now - (17 - i * 2) * 86400, size: 20000 + i * 9000, versions: 3 + i }; });
+  var drill = { latest: Object.assign({ files: drillFiles }, status.drill), history: [100, 100, 96, 92, 100, 100].map(function (sc, i) { return { id: 5 - i, ts: now - (2 + i * 7) * 86400, score: sc, level: sc >= 95 ? 'good' : 'warn' }; }) };
+  function photo(enc) { /* a little landscape, drawn at run time */
+    var c = document.createElement('canvas'); c.width = 320; c.height = 200; var g = c.getContext('2d');
+    var sky = g.createLinearGradient(0, 0, 0, 200); sky.addColorStop(0, '#ffb070'); sky.addColorStop(.55, '#ff6f91'); sky.addColorStop(1, '#5b3c88'); g.fillStyle = sky; g.fillRect(0, 0, 320, 200);
+    g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(220, 110, 34, 0, 7); g.fill();
+    g.fillStyle = '#2d1f4f'; g.beginPath(); g.moveTo(0, 200); g.lineTo(0, 140); g.lineTo(70, 95); g.lineTo(130, 150); g.lineTo(190, 110); g.lineTo(260, 160); g.lineTo(320, 125); g.lineTo(320, 200); g.fill();
+    g.fillStyle = '#1b1336'; g.beginPath(); g.moveTo(0, 200); g.lineTo(0, 175); g.lineTo(90, 150); g.lineTo(170, 182); g.lineTo(250, 160); g.lineTo(320, 185); g.lineTo(320, 200); g.fill();
+    return c.toDataURL('image/png');
+  }
+  function hex(n, rnd) { var o = ''; for (var i = 0; i < n; i++) { var v = rnd ? Math.floor(Math.random() * 256) : [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1][i % 16] ^ (i > 16 ? (i * 7) % 40 : 0); o += (v < 16 ? '0' : '') + v.toString(16); } return o; }
+  function compare(u) {
+    if (/notes|budget/.test(u)) {
+      var rows = [{ t: '=', a: 11, b: 11, text: '## Budget 2027' }, { t: '=', a: 12, b: 12, text: '' }, { t: '-', a: 13, b: null, text: '| Rent      | 1 150 |' }, { t: '-', a: 14, b: null, text: '| Insurance |   210 |' },
+        { t: '+', a: null, b: 13, text: '| Rent      | 1 190 |' }, { t: '+', a: null, b: 14, text: '| Insurance |   225 |' }, { t: '+', a: null, b: 15, text: '| Bike      |    40 |' }, { t: '=', a: 15, b: 16, text: '| Food      |   620 |' }, { t: '=', a: 16, b: 17, text: '' }];
+      return { path: '/Documents/budget-notes.md', ts: now - 86400, type: 'rollback', verdict: 'changed', diff: { hunks: [{ rows: rows }], added: 3, removed: 2, same: 40, truncated: false },
+        then: { name: 'budget-notes.md', size: 2210, kind: 'text', entropy: 4.31, magic: null, encrypted: false, head: '' }, now: { name: 'budget-notes.md', size: 2290, kind: 'text', entropy: 4.33, magic: null, encrypted: false, head: '' } };
+    }
+    return { path: '/Family/photo-5.jpg', ts: started - 1, type: 'rollback', verdict: 'encrypted', diff: null,
+      then: { name: 'photo-5.jpg', size: 184320, mtime: now - 40 * 86400, kind: 'image', entropy: 7.71, magic: true, encrypted: false, image: photo(), head: hex(256) },
+      now: { name: 'photo-5.jpg', size: 184352, mtime: now - 80, kind: 'binary', entropy: 7.99, magic: false, encrypted: true, image: null, head: hex(256, true) } };
+  }
+  var tl = []; for (var k = -5; k <= 6; k++) { var tt = started + k * 60, at = k >= 0 && k <= 1; tl.push({ ts: tt, total: at ? (k === 0 ? 96 : 118) : (k < 0 ? [2, 0, 4, 1, 3][k + 5] : 0), flagged: at ? (k === 0 ? 88 : 104) : 0, create: 0, write: 0, rename: 0, delete: 0, copy: 0, rewind: k === 4 ? 240 : 0 }); }
+  function makeReport() { return { incident: Object.assign({}, incident, { status: 'rewound', opId: 3 }), generated: now, operation: { id: 3, folder: '/', target: started - 1, created: started + 240, counts: { restore: 96, trash: 108, rollback: 31, rename: 5 }, status: 'done' },
+    freezes: [], moments: [{ ts: started - 4, what: 'first_change' }, { ts: started, what: 'first_suspicious' }, { ts: started, what: 'attack_start' }, { ts: started + 41, what: 'frozen_device' }, { ts: started + 44, what: 'last_seen' }, { ts: started + 240, what: 'rewound', n: 240 }],
+    timeline: tl, affected: preview.steps.map(function (s, i) { return { path: s.path || s.from, action: s.type === 'trash' ? 'create' : (s.type === 'restore' ? 'delete' : 'write'), ts: started + 40 - i * 3, signals: /locked/.test(s.path || '') ? ['encrypted_content', 'ransom_names'] : [], old_path: null }; }).concat([{ path: '/Family/README_DECRYPT.txt', action: 'create', ts: started + 22, signals: ['ransom_note'], old_path: null }, { path: '/!Rewind-canary (do not edit).pdf', action: 'write', ts: started + 3, signals: ['canary', 'encrypted_content'], old_path: null }]),
+    affectedTotal: 214, decoysHit: 1, stats: { events: 214, flagged: 192, byAction: { create: 108, write: 1, rename: 0, delete: 105, copy: 0 }, timeToContain: 41, duration: 44 } }; }
   var activity = { items: [
     { action: 'create', ts: now - 70, ua: incident.ua, ip: '', count: 198, flagged: attack ? 190 : 0, sample: ['/Family/invoice-6.pdf.locked'], rewind: false },
     { action: 'delete', ts: now - 72, ua: incident.ua, ip: '', count: 196, flagged: 0, sample: ['/Family/photo-5.jpg'], rewind: false },
@@ -67,6 +98,9 @@
     else if (u.indexOf('/api/activity') >= 0) { body = activity; }
     else if (u.indexOf('/api/rewind/preview') >= 0) { body = preview; }
     else if (u.indexOf('/api/rewind') >= 0 && m === 'POST') { delay = 600; body = { op: 3, status: 'done', done: 240, failed: [], counts: preview.counts }; }
+    else if (u.indexOf('/api/drill') >= 0) { delay = m === 'POST' ? 900 : 0; body = drill; }
+    else if (u.indexOf('/api/compare') >= 0) { delay = 200; body = compare(decodeURIComponent(u)); }
+    else if (/\/api\/incident\/\d+\/report/.test(u)) { delay = 150; body = makeReport(); }
     else if (u.indexOf('/api/folders') >= 0) { body = { path: '/', folders: [{ name: 'Documents', path: '/Documents' }, { name: 'Family', path: '/Family' }, { name: 'Photos', path: '/Photos' }, { name: 'Projects', path: '/Projects' }] }; }
     else { return realFetch.apply(this, arguments); }
     return reply(body);
@@ -78,6 +112,9 @@
     if (state === 'rewinding' || state === 'done') { click('.rw-preview .rw-btn-go', 1500); }
     if (state === 'preview') { click('.rw-go-row .rw-btn-go', 500); }
     if (state === 'attack' || state === 'preview') { setTimeout(function () { document.querySelector('.rw-scroll').scrollTop = 0; }, 2500); }
+    if (state === 'compare') { click('.rw-incident .rw-btn-light', 400); click('.rw-preview li:nth-child(2) .rw-cmp-btn', 1500); }
+    if (state === 'report') { click('.rw-inc-row .rw-btn', 900); }
+    if (state === 'drill') { setTimeout(function () { var d = document.getElementById('rw-sec-drill'); if (d) { d.scrollIntoView({ block: 'start' }); } }, 900); }
     if (state === 'rewinding') { setTimeout(function () { var o = document.querySelector('.rw-overlay'); if (o) { o.scrollIntoView({ block: 'center' }); } }, 2200); }
     if (state === 'done') { setTimeout(function () { var o = document.querySelector('.rw-overlay'); if (o) { o.scrollIntoView({ block: 'center' }); } }, 5200); }
   });

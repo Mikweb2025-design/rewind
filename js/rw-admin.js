@@ -47,6 +47,14 @@
     var cov = h('fieldset', { class: 'rw-cov' }, [h('legend', { text: t('a_cov') }), h('p', { class: 'rw-note', text: t('loading') })]);
     box.appendChild(cov);
     api('GET', '/admin/coverage').then(function (r) { coverage(cov, r); }).catch(function () { cov.lastChild.textContent = '✕'; });
+    var dr = h('fieldset', { class: 'rw-drills' }, [h('legend', { text: t('a_drill') }), h('p', { class: 'rw-note', text: t('a_drill_intro') }), h('div', { class: 'rw-drill-table' }, [h('p', { class: 'rw-note', text: t('loading') })])]);
+    var dmsg = h('span', { 'aria-live': 'polite' });
+    dr.appendChild(h('div', { class: 'rw-actions' }, [h('button', { type: 'button', text: t('a_drill_run'), onclick: function (e) {
+      var b = e.currentTarget; b.disabled = true; dmsg.textContent = '…';
+      api('POST', '/admin/drills', {}).then(function (r) { drills(dr, r.drills); dmsg.textContent = '✓ ' + t('a_drill_ran', { n: r.accounts }); b.disabled = false; }).catch(function () { dmsg.textContent = '✕'; b.disabled = false; });
+    } }), dmsg]));
+    box.appendChild(dr);
+    api('GET', '/admin/drills').then(function (r) { drills(dr, r.drills); }).catch(function () {});
     box.appendChild(h('fieldset', {}, [h('label', {}, [en, h('span', { text: t('a_enabled') })]), h('p', { class: 'rw-note', style: 'margin:10px 0 2px', text: t('a_mode') })].concat(modes)));
     box.appendChild(h('fieldset', {}, [h('div', { class: 'rw-grid2' }, [
       field(t('a_observe'), num('rw-obs', c.observe_level, 10, 90)), field(t('a_freeze'), num('rw-frz', c.freeze_level, 20, 100)),
@@ -73,6 +81,14 @@
     box.appendChild(h('fieldset', {}, [h('legend', { text: t('a_incidents') })].concat(d.incidents.length ? [h('table', {}, d.incidents.slice(0, 15).map(function (i) {
       return h('tr', {}, [h('td', { text: fmt(i.started) }), h('td', { text: i.uid }), h('td', { text: i.score + '/100' }), h('td', { text: i.status }), h('td', { text: i.reasons.map(function (r) { return t('reason_' + r); }).join(', ') })]);
     }))] : [h('p', { class: 'rw-note', text: t('a_none') })])));
+  }
+  function drills(el, list) {
+    var tb = el.querySelector('.rw-drill-table'); tb.textContent = '';
+    if (!list.length) { tb.appendChild(h('p', { class: 'rw-note', text: t('a_drill_none') })); return; }
+    tb.appendChild(h('div', { class: 'rw-cov-scroll' }, [h('table', {}, [h('tr', {}, ['', 'a_drill_score', 'a_drill_files', 'a_drill_oldest', 'a_drill_when'].map(function (k) { return h('th', { text: k ? t(k) : '' }); }))].concat(list.map(function (d) {
+      return h('tr', {}, [h('td', { text: d.uid }), h('td', {}, [h('span', { class: 'rw-badge rw-dl-' + d.level, text: d.score === null ? '–' : d.score + ' %' })]), h('td', { text: d.ok + ' / ' + (d.ok + d.bad) }),
+        h('td', { text: d.oldest ? fmt(d.oldest) : '–' }), h('td', { text: fmt(d.ts) })]);
+    })))]));
   }
   function days(ts) { return ts ? t('a_cov_days', { n: Math.max(0, Math.floor((Date.now() / 1000 - ts) / 86400)) }) : '–'; }
   function coverage(el, r) {

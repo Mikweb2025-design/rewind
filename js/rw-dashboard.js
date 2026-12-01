@@ -45,6 +45,12 @@
       op ? h('span', {}, [h('b', { text: (op.folder === '/' ? t('all_files') : op.folder) }), h('small', { text: fmtDate(op.created) + ' → ' + fmtDate(op.target) + ' · ' + t('st_' + op.status) })])
         : h('span', { class: 'rw-w-muted', text: t('w_no_rewind') })
     ]));
+    var d = s.drill;
+    box.appendChild(h('a', { class: 'rw-w-row', href: appUrl('#drill') }, [
+      h('span', { class: 'rw-w-label', text: t('w_drill') }),
+      d ? h('span', {}, [h('b', { class: 'rw-w-lv-' + d.level, text: (d.score === null ? '–' : d.score + ' %') + ' · ' + t('drill_level_' + d.level) }), h('small', { text: fmtDate(d.ts) + (d.oldest ? ' · ' + t('drill_oldest', { date: fmtDate(d.oldest) }) : '') })])
+        : h('span', { class: 'rw-w-muted', text: t('w_no_drill') })
+    ]));
     el.appendChild(box);
   }
 

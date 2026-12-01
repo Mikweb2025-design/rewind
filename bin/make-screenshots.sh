@@ -10,8 +10,14 @@ shot() { # name state width height budget-ms [extra chrome flags]
   echo "docs/screenshots/$1.png"
 }
 STILL=--force-prefers-reduced-motion   # still frames: counters and entrance animations are already in their final state
+rm -f docs/screenshots/*.png
 shot 1-protected ok 1280 1500 4000 "$STILL"
 shot 2-attack attack 1280 1750 6000 "$STILL"
-shot 3-rewinding rewinding 1280 760 3000
-shot 4-done done 1280 760 4700 "$STILL"
-shot 5-phone ok 400 1700 4000 "$STILL"
+shot 3-compare compare 1280 1000 5000 "$STILL"
+shot 4-report report 1280 1400 4000 "$STILL"
+shot 5-drill drill 1280 1000 4000 "$STILL"
+shot 6-done done 1280 760 4700 "$STILL"
+shot 7-rewinding rewinding 1280 760 3000
+"$CHROME" --headless=new $STILL --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=600,1700 --virtual-time-budget=4000 \
+  --screenshot=docs/screenshots/8-phone.png "file://$PWD/tests/screenshots/phone.html" >/dev/null 2>&1
+sips -c 1700 400 --cropOffset 0 0 docs/screenshots/8-phone.png >/dev/null && echo docs/screenshots/8-phone.png

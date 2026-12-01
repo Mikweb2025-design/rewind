@@ -13,6 +13,7 @@ use OCA\Rewind\Service\AlertService;
 use OCA\Rewind\Service\CanaryService;
 use OCA\Rewind\Service\Config;
 use OCA\Rewind\Service\CoverageService;
+use OCA\Rewind\Service\DrillService;
 use OCA\Rewind\Service\FreezeService;
 use OCA\Rewind\Service\IncidentService;
 use OCA\Rewind\Service\RewindService;
@@ -28,7 +29,7 @@ use OCP\IUserSession;
 class AdminController extends Controller {
 	public function __construct(IRequest $request, private Config $config, private IncidentService $incidents, private FreezeService $freeze, private AlertService $alerts,
 		private IUserSession $session, private ITimeFactory $time, private IAppManager $apps,
-		private CanaryService $canary, private CoverageService $coverage) {
+		private CanaryService $canary, private CoverageService $coverage, private DrillService $drill) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
@@ -68,5 +69,22 @@ class AdminController extends Controller {
 		}
 		$this->alerts->mail($email, $this->session->getUser()?->getUID() ?? 'test', 0, 99, true);
 		return new JSONResponse(['ok' => true]);
+	}
+
+	/** latest restore drill of every account */
+	public function drills(): JSONResponse {
+		return new JSONResponse(['drills' => $this->drill->latestAll()]);
+	}
+
+	/** run the restore drill for every watched account now (read only; capped, the weekly job does the rest) */
+	public function drillAll(): JSONResponse {
+		@set_time_limit(0);
+		$now = $this->time->getTime();
+		$n = 0;
+		foreach (array_slice($this->drill->accounts(), 0, 50) as $uid) {
+			$this->drill->run($uid, $now);
+			$n++;
+		}
+		return new JSONResponse(['accounts' => $n, 'drills' => $this->drill->latestAll()]);
 	}
 }

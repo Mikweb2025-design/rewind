@@ -10,10 +10,13 @@ namespace OCA\Rewind\Controller;
 use OCA\Rewind\AppInfo\Application;
 use OCA\Rewind\Domain\Canary;
 use OCA\Rewind\Service\CanaryService;
+use OCA\Rewind\Service\CompareService;
 use OCA\Rewind\Service\Config;
+use OCA\Rewind\Service\DrillService;
 use OCA\Rewind\Service\FreezeService;
 use OCA\Rewind\Service\IncidentService;
 use OCA\Rewind\Service\Journal;
+use OCA\Rewind\Service\ReportService;
 use OCA\Rewind\Service\RewindService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -37,6 +40,9 @@ class ApiController extends Controller {
 		private IRootFolder $root,
 		private ITimeFactory $time,
 		private CanaryService $canary,
+		private CompareService $compare,
+		private DrillService $drill,
+		private ReportService $report,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -65,7 +71,7 @@ class ApiController extends Controller {
 			'uid' => $uid, 'now' => $now, 'enabled' => (bool)$this->config->get('enabled'), 'mode' => $this->config->get('mode'),
 			'available' => RewindService::available(), 'journalFrom' => $oldest, 'frozen' => $frozen !== [], 'frozenAll' => array_reduce($frozen, fn ($c, $f) => $c || $f['client'] === null, false),
 			'incidents' => $open, 'recentIncidents' => array_slice($this->incidents->list($uid, 5), 0, 5), 'operations' => $this->rewind->operations($uid, 10),
-			'retentionDays' => $this->config->get('retention_days'), 'canary' => $this->canary->enabled(),
+			'retentionDays' => $this->config->get('retention_days'), 'canary' => $this->canary->enabled(), 'drill' => $this->drillLatest($uid),
 		]);
 	}
 
@@ -186,5 +192,60 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function unfreeze(): JSONResponse {
 		return new JSONResponse(['released' => $this->freeze->release($this->uid(), $this->time->getTime())]);
+	}
+
+	private function drillLatest(string $uid): ?array {
+		try {
+			$d = $this->drill->latest($uid);
+		} catch (\Throwable) {
+			return null;
+		}
+		if ($d !== null) {
+			unset($d['files']);
+		}
+		return $d;
+	}
+
+	/** then vs now of one file (a step of the preview, or any file) */
+	#[NoAdminRequired]
+	public function compare(string $path, int $ts, string $type = '', ?int $fileId = null, ?int $deleted = null, ?string $to = null): JSONResponse {
+		if (!in_array($type, ['', 'rollback', 'restore', 'trash', 'rename'], true)) {
+			return new JSONResponse(['error' => 'type'], Http::STATUS_BAD_REQUEST);
+		}
+		try {
+			return new JSONResponse($this->compare->compare($this->uid(), $type, self::folder($path), $ts, $fileId, $deleted, $to === null ? null : self::folder($to)));
+		} catch (\Throwable $e) {
+			return new JSONResponse(['error' => 'unavailable'], Http::STATUS_NOT_FOUND);
+		}
+	}
+
+	/** restore drill: latest result with its files and the history */
+	#[NoAdminRequired]
+	public function drill(): JSONResponse {
+		$uid = $this->uid();
+		return new JSONResponse(['latest' => $this->drill->latest($uid), 'history' => $this->drill->history($uid, 8)]);
+	}
+
+	/** run a restore drill now (read only; at most one per minute) */
+	#[NoAdminRequired]
+	public function drillRun(): JSONResponse {
+		$uid = $this->uid();
+		$now = $this->time->getTime();
+		$last = $this->drill->latest($uid);
+		if ($last !== null && $last['ts'] > $now - 60) {
+			return new JSONResponse(['latest' => $last, 'history' => $this->drill->history($uid, 8), 'throttled' => true]);
+		}
+		$this->drill->run($uid, $now);
+		return new JSONResponse(['latest' => $this->drill->latest($uid), 'history' => $this->drill->history($uid, 8)]);
+	}
+
+	/** incident report (timeline, affected files, key moments) */
+	#[NoAdminRequired]
+	public function report(int $id): JSONResponse {
+		$i = $this->incidents->find($id);
+		if ($i === null || $i['uid'] !== $this->uid()) {
+			return new JSONResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+		return new JSONResponse($this->report->build($i, $this->time->getTime()));
 	}
 }

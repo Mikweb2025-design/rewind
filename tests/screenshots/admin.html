@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Rewind admin harness</title>
+<link rel="stylesheet" href="../../css/rewind.css">
+<style>:root { --color-main-background: #fff; --color-main-text: #222; --color-text-maxcontrast: #6b7280; --color-border: #e3e6ee; --color-border-dark: #c9cfdb; --color-background-dark: #eef1f6; }
+body { margin: 0; padding: 24px; font: 15px/1.5 system-ui, sans-serif; } button { font: inherit; padding: 6px 14px; border-radius: 99px; border: 1px solid #c9cfdb; background: #fff; cursor: pointer; }</style></head>
+<body><div id="rw-admin" class="rw-admin"></div>
+<script>
+/* fake backend for the admin page (demo data) */
+(function () {
+  var now = Math.floor(Date.now() / 1000);
+  var drills = [{ uid: 'anna', ts: now - 86400, sampled: 30, ok: 27, bad: 0, neutral: 3, score: 100, level: 'good', oldest: now - 17 * 86400 },
+    { uid: 'ben', ts: now - 86400, sampled: 30, ok: 20, bad: 4, neutral: 6, score: 83, level: 'warn', oldest: now - 6 * 86400 },
+    { uid: 'clara', ts: now - 86400, sampled: 2, ok: 0, bad: 0, neutral: 2, score: null, level: 'none', oldest: null }];
+  var cfg = { config: { enabled: true, mode: 'client', observe_level: 40, freeze_level: 70, window: 300, min_events: 50, retention_days: 90, email: '', excluded_users: [], canary: true, canary_folders: ['Documents'] },
+    checks: { versions: true, trashbin: true, api: true }, frozen: [], incidents: [], canary: { names: ['!Rewind-canary (do not edit).docx'], stats: null, mine: [] } };
+  var cov = { status: 'ok', reachDays: 30, items: [{ id: 'cron_ok', level: 'ok', params: {}, fix: null }], recommended: { versions_retention_obligation: '30, auto' }, users: [] };
+  window.fetch = function (u, init) {
+    u = String(u); var m = (init && init.method) || 'GET', b;
+    if (u.indexOf('/admin/drills') >= 0) { b = m === 'POST' ? { accounts: 3, drills: drills } : { drills: drills }; }
+    else if (u.indexOf('/admin/coverage') >= 0) { b = cov; } else { b = cfg; }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(b); } });
+  };
+}());
+</script>
+<script src="../../js/rw-i18n.js"></script>
+<script src="../../js/rw-admin.js"></script>
+</body></html>

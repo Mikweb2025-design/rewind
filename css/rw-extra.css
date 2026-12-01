@@ -41,3 +41,4 @@
 .rw-w-off .rw-w-dot { background: #8892a6; box-shadow: none; }
 .rw-w-label { flex: 0 0 34%; color: var(--color-text-maxcontrast); font-size: .88rem; }
 .rw-w-muted { color: var(--color-text-maxcontrast); }
+.rw-w .rw-w-lv-good { color: var(--color-success-text, var(--color-success, #2d7b41)); } .rw-w .rw-w-lv-warn { color: var(--color-warning-text, var(--color-warning, #a36b00)); } .rw-w .rw-w-lv-bad { color: var(--color-error-text, var(--color-error, #c00)); }

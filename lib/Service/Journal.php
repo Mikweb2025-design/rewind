@@ -150,6 +150,25 @@ class Journal {
 		return $q->executeQuery()->fetchAll();
 	}
 
+	/** every row of an account in a period (incident report), oldest first */
+	public function between(string $uid, int $from, int $to, int $limit = 20000): array {
+		$q = $this->db->getQueryBuilder();
+		$q->select('action', 'path', 'old_path', 'ts', 'client', 'flags', 'op_id', 'size')->from('rw_journal')
+			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->gte('ts', $q->createNamedParameter($from, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->lte('ts', $q->createNamedParameter($to, IQueryBuilder::PARAM_INT)))->orderBy('id', 'ASC')->setMaxResults($limit);
+		return array_map(fn ($r) => ['action' => (string)$r['action'], 'path' => (string)$r['path'], 'old_path' => $r['old_path'] === null ? null : (string)$r['old_path'], 'ts' => (int)$r['ts'],
+			'client' => (string)$r['client'], 'flags' => (int)$r['flags'], 'op_id' => $r['op_id'] === null ? null : (int)$r['op_id'], 'size' => $r['size'] === null ? null : (int)$r['size']], $q->executeQuery()->fetchAll());
+	}
+
+	/** file ids written in a period (restore drill candidates: they have versions) */
+	public function writtenFiles(string $uid, int $since, int $limit = 400): array {
+		$q = $this->db->getQueryBuilder();
+		$q->selectDistinct(['file_id', 'path'])->from('rw_journal')->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))
+			->andWhere($q->expr()->eq('action', $q->createNamedParameter('write')))->andWhere($q->expr()->gte('ts', $q->createNamedParameter($since, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->isNotNull('file_id'))->andWhere($q->expr()->isNull('op_id'))->setMaxResults($limit);
+		return array_map(fn ($r) => ['id' => (int)$r['file_id'], 'path' => (string)$r['path']], $q->executeQuery()->fetchAll());
+	}
+
 	/** first journal entry per account (coverage panel) */
 	public function oldestPerUser(): array {
 		$q = $this->db->getQueryBuilder();
@@ -174,7 +193,7 @@ class Journal {
 	}
 
 	public function deleteUser(string $uid): void {
-		foreach (['rw_journal', 'rw_freeze', 'rw_incident', 'rw_operation'] as $t) {
+		foreach (['rw_journal', 'rw_freeze', 'rw_incident', 'rw_operation', 'rw_drill'] as $t) {
 			$q = $this->db->getQueryBuilder();
 			$q->delete($t)->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->executeStatement();
 		}

@@ -159,16 +159,16 @@ class RewindService {
 		$this->journal->add($uid, $action, $path, null, $fileId, null, time(), 'rewind', 'Rewind', '', 0);
 	}
 
-	private function user(string $uid): IUser {
+	public function user(string $uid): IUser {
 		return $this->users->get($uid) ?? throw new \InvalidArgumentException('unknown user');
 	}
 
 	/** @return list<\OCA\Files_Trashbin\Trash\ITrashItem> */
-	private function trashItems(IUser $user): array {
+	public function trashItems(IUser $user): array {
 		return \OC::$server->get(ITrashManager::class)->listTrashRoot($user);
 	}
 
-	private function node(Folder $uf, ?int $id, string $path): ?\OCP\Files\Node {
+	public function node(Folder $uf, ?int $id, string $path): ?\OCP\Files\Node {
 		if ($id !== null) {
 			$n = $uf->getById($id);
 			if ($n !== []) {
@@ -182,7 +182,8 @@ class RewindService {
 		}
 	}
 
-	private function version(IUser $user, \OCP\Files\Node $node, int $ts): ?object {
+	/** newest kept version at or before $ts */
+	public function version(IUser $user, \OCP\Files\Node $node, int $ts): ?object {
 		$best = null;
 		$versions = [];
 		foreach (\OC::$server->get(IVersionManager::class)->getVersionsForFile($user, $node) as $v) {
@@ -195,7 +196,7 @@ class RewindService {
 		return $best;
 	}
 
-	private function trashFor(array $trash, string $path, int $deleted): ?object {
+	public function trashFor(array $trash, string $path, int $deleted): ?object {
 		$best = null;
 		foreach ($trash as $t) {
 			if ('/' . ltrim($t->getOriginalLocation(), '/') !== $path) {

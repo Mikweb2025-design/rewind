@@ -78,6 +78,17 @@ class FreezeService {
 			'score' => $q->createNamedParameter(0, IQueryBuilder::PARAM_INT), 'started' => $q->createNamedParameter($now, IQueryBuilder::PARAM_INT), 'ended' => $q->createNamedParameter($now, IQueryBuilder::PARAM_INT), 'by_who' => $q->createNamedParameter('user')])->executeStatement();
 	}
 
+	/** freezes of an account that overlap a period (incident report), oldest first, without "false alarm" markers */
+	public function history(string $uid, int $from, int $to): array {
+		$q = $this->db->getQueryBuilder();
+		$q->select('client', 'reason', 'score', 'started', 'ended', 'by_who')->from('rw_freeze')->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))
+			->andWhere($q->expr()->lte('started', $q->createNamedParameter($to, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->orX($q->expr()->isNull('ended'), $q->expr()->gte('ended', $q->createNamedParameter($from, IQueryBuilder::PARAM_INT))))
+			->andWhere($q->expr()->neq('score', $q->createNamedParameter(0, IQueryBuilder::PARAM_INT)))->orderBy('started', 'ASC');
+		return array_map(fn ($r) => ['client' => $r['client'] === null || $r['client'] === '' ? null : (string)$r['client'], 'reason' => (string)$r['reason'], 'score' => (int)$r['score'],
+			'started' => (int)$r['started'], 'ended' => $r['ended'] === null ? null : (int)$r['ended'], 'by' => (string)$r['by_who']], $q->executeQuery()->fetchAll());
+	}
+
 	/** all active freezes (admin) */
 	public function all(): array {
 		$q = $this->db->getQueryBuilder();

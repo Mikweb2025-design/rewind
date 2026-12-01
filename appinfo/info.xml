@@ -15,7 +15,7 @@
 
 Rewind restores what Nextcloud keeps (file versions and the trash bin) and is **not** a replacement for backups.
 Requires the core apps "Versions" and "Deleted files".]]></description>
-    <version>0.2.1</version>
+    <version>0.3.0</version>
     <licence>agpl</licence>
     <author>Rewind contributors</author>
     <namespace>Rewind</namespace>
@@ -40,12 +40,14 @@ Requires the core apps "Versions" and "Deleted files".]]></description>
         <job>OCA\Rewind\BackgroundJob\CleanupJob</job>
         <job>OCA\Rewind\BackgroundJob\CanaryJob</job>
         <job>OCA\Rewind\BackgroundJob\CoverageJob</job>
+        <job>OCA\Rewind\BackgroundJob\DrillJob</job>
     </background-jobs>
     <commands>
         <command>OCA\Rewind\Command\Status</command>
         <command>OCA\Rewind\Command\Restore</command>
         <command>OCA\Rewind\Command\Undo</command>
         <command>OCA\Rewind\Command\Incidents</command>
+        <command>OCA\Rewind\Command\Drill</command>
     </commands>
     <settings>
         <admin>OCA\Rewind\Settings\Admin</admin>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+* **Incident report.** Every attack now has a page of its own: a minute-by-minute timeline of what happened, the affected files with the suspicious ones flagged (encrypted, ransom name, note, decoy), the key moments (first suspicious change, detection, freeze, rewind) and what was undone.
+* **"Then vs now".** Pick one file and see what it looked like at the chosen moment next to what it looks like today: text files are compared line by line with a coloured diff, images side by side, everything else by fingerprint (size, entropy, file signature). Read-only, the verdict says intact, changed, gone or damaged.
+* **Restore drills.** Rewind proves that a rewind would work, without changing anything: a weekly background job reads a sample of files back from their oldest kept version and a few items from the trash bin, byte by byte, and records how many came back intact. `occ rewind:drill` runs one by hand, the admin page shows the last result and warns when it is stale (older than 9 days) or a file did not match.
+* New migration, new screenshots.
+
 ## 0.2.1
 
 * **Fix: "Rewind to…" now appears in the Files app of Nextcloud 33, 34 and 35.** Since Nextcloud 33 the Files app reads its actions from a new registry (@nextcloud/files 4); the action is registered there as well as in the old one (Nextcloud 31 and 32). On 33+ it is also in the "Actions" menu of the sidebar.
