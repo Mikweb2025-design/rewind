@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+* App Store listing: lighter screenshots so the store can fetch and show them. No functional changes.
+
 ## 0.4.0 - Security Center
 
 * **Security score and hardening advisor** (new tab "Security"). One animated number from 0 to 100 with a grade, a 60 day history and a card per check that says what is wrong and how to fix it, some with a one-click fix (freeze mode, decoys, alert e-mail, remove stale app passwords, give links an end date, run restore drills). Administrators see the score of the server (shield mode, decoys, versions and trash, retention, restore drill age, cron, alert channels, two-factor share, stale app passwords, admin count, public links without password or expiry, open incidents, lockdowns, journal integrity); everybody else sees the score of their own account (two-factor, app passwords, public links, versions, open incidents). A daily job stores the snapshots.
