@@ -44,10 +44,10 @@ class Notifier implements INotifier {
 			$on = $notification->getSubject() === 'lockdown_started';
 			$u = (string)($p['uid'] ?? '');
 			$texts = [
-				'de' => [$on ? 'Lockdown für „%s“ ausgelöst' : 'Lockdown für „%s“ aufgehoben', 'Schreibzugriff eingefroren, App-Passwörter und Sitzungen widerrufen, öffentliche Links deaktiviert.'],
-				'it' => [$on ? 'Lockdown attivato per «%s»' : 'Lockdown revocato per «%s»', 'Scrittura bloccata, password app e sessioni revocate, link pubblici disattivati.'],
-			][substr($languageCode, 0, 2)] ?? [$on ? 'Lockdown started for "%s"' : 'Lockdown lifted for "%s"', 'Writes frozen, app passwords and sessions revoked, public links disabled.'];
-			$notification->setParsedSubject(sprintf($texts[0], $u))->setParsedMessage($on ? $texts[1] : '')->setLink($this->urls->linkToRouteAbsolute('rewind.page.index'))
+				'de' => [$on ? 'Lockdown für „%s“ ausgelöst' : 'Lockdown für „%s“ aufgehoben', $on ? 'Schreibzugriff eingefroren, App-Passwörter und Sitzungen widerrufen, öffentliche Links deaktiviert.' : 'Der Schreibzugriff ist wieder erlaubt.'],
+				'it' => [$on ? 'Lockdown attivato per «%s»' : 'Lockdown revocato per «%s»', $on ? 'Scrittura bloccata, password app e sessioni revocate, link pubblici disattivati.' : 'La scrittura è di nuovo consentita.'],
+			][substr($languageCode, 0, 2)] ?? [$on ? 'Lockdown started for "%s"' : 'Lockdown lifted for "%s"', $on ? 'Writes frozen, app passwords and sessions revoked, public links disabled.' : 'Writes are allowed again.'];
+			$notification->setParsedSubject(sprintf($texts[0], $u))->setParsedMessage($texts[1])->setLink($this->urls->linkToRouteAbsolute('rewind.page.index'))
 				->setIcon($this->urls->getAbsoluteURL($this->urls->imagePath('rewind', 'app.svg')));
 			return $notification;
 		}
