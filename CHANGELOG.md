@@ -2,7 +2,7 @@
 
 ## 0.4.2
 
-* App Store listing: security screenshots renamed so the store fetches them again. No functional changes.
+* App Store listing: security screenshots renamed and fewer image fetches so the store loads them again. No functional changes.
 
 ## 0.4.1
 
