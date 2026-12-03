@@ -27,7 +27,7 @@ Everything runs inside your Nextcloud: no external service, no telemetry. Englis
 
 | Score and advice | Live radar during an attack | Attack drill | Lockdown | Report with integrity proof |
 | --- | --- | --- | --- | --- |
-| <img src="docs/screenshots/sec-1-score.png" width="150"> | <img src="docs/screenshots/sec-2-radar.png" width="150"> | <img src="docs/screenshots/sec-3-drill.png" width="150"> | <img src="docs/screenshots/sec-4-lockdown.png" width="150"> | <img src="docs/screenshots/sec-5-report.png" width="150"> |
+| <img src="docs/screenshots/security-score.png" width="150"> | <img src="docs/screenshots/security-radar.png" width="150"> | <img src="docs/screenshots/security-drill.png" width="150"> | <img src="docs/screenshots/security-lockdown.png" width="150"> | <img src="docs/screenshots/security-report.png" width="150"> |
 
 * **Score.** The checks and weights are in `lib/Domain/Posture.php`; a failing critical check (shield off, journal broken, lockdown) caps the score at 74.
 * **Attack drill.** Only the folder `Rewind-Drill` of the account that starts it is touched, through the normal file API with its own device label, and it is deleted afterwards. In *warn only* mode the drill shows that the attack was detected but not stopped. It refuses to run while the account is frozen or has an open incident.

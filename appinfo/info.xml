@@ -18,7 +18,7 @@
 
 Rewind restores what Nextcloud keeps (file versions and the trash bin) and is **not** a replacement for backups.
 Requires the core apps "Versions" and "Deleted files".]]></description>
-    <version>0.4.1</version>
+    <version>0.4.2</version>
     <licence>agpl</licence>
     <author>Rewind contributors</author>
     <namespace>Rewind</namespace>
@@ -30,11 +30,11 @@ Requires the core apps "Versions" and "Deleted files".]]></description>
     <website>https://github.com/Mikweb2025-design/rewind</website>
     <bugs>https://github.com/Mikweb2025-design/rewind/issues</bugs>
     <repository type="git">https://github.com/Mikweb2025-design/rewind.git</repository>
-    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-1-score.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-1-score.png</screenshot>
-    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-2-radar.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-2-radar.png</screenshot>
-    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-3-drill.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-3-drill.png</screenshot>
-    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-4-lockdown.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-4-lockdown.png</screenshot>
-    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-5-report.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/sec-5-report.png</screenshot>
+    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-score.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-score.png</screenshot>
+    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-radar.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-radar.png</screenshot>
+    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-drill.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-drill.png</screenshot>
+    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-lockdown.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-lockdown.png</screenshot>
+    <screenshot small-thumbnail="https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-report.png">https://github.com/Mikweb2025-design/rewind/raw/main/docs/screenshots/security-report.png</screenshot>
     <dependencies>
         <php min-version="8.1"/>
         <nextcloud min-version="31" max-version="35"/>

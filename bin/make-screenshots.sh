@@ -29,8 +29,8 @@ sshot() { # name state width height budget-ms
     --screenshot="docs/screenshots/$1.png" "$HS?state=$2" >/dev/null 2>&1
   echo "docs/screenshots/$1.png"
 }
-sshot sec-1-score security 1280 1500 6000
-sshot sec-2-radar radar 1280 1180 7000
-sshot sec-3-drill drillrun 1280 1000 14000
-sshot sec-4-lockdown lockdown 1280 900 6000
-sshot sec-5-report report 1280 1260 6000
+sshot security-score security 1280 1500 6000
+sshot security-radar radar 1280 1180 7000
+sshot security-drill drillrun 1280 1000 14000
+sshot security-lockdown lockdown 1280 900 6000
+sshot security-report report 1280 1260 6000

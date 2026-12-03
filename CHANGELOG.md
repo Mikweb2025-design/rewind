@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+* App Store listing: security screenshots renamed so the store fetches them again. No functional changes.
+
 ## 0.4.1
 
 * App Store listing: lighter screenshots so the store can fetch and show them. No functional changes.
