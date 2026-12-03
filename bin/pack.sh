@@ -13,6 +13,7 @@ find lib appinfo -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
 for f in js/*.js; do node --check "$f"; done
 php tests/run.php >/dev/null
 node tests/frontend/run.js >/dev/null
+node tests/frontend/radar-gauge.test.js >/dev/null
 xmllint --noout appinfo/info.xml 2>/dev/null || true
 
 STAGE="$(mktemp -d)"

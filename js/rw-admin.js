@@ -70,6 +70,50 @@
       (cs.mine && cs.mine.length) ? h('p', { class: 'rw-note' }, [t('a_canary_mine') + ': ', h('code', { text: cs.mine.join('  ·  ') })]) : null,
       last ? h('p', { class: 'rw-note', text: last }) : null,
       h('div', { class: 'rw-actions' }, [h('button', { type: 'button', text: t('a_canary_now'), onclick: function () { cmsg.textContent = '…'; api('POST', '/admin/canaries', {}).then(function (r) { cmsg.textContent = '✓ ' + t('a_canary_last', { date: fmt(r.ts), users: r.users, n: r.created }); }).catch(function () { cmsg.textContent = '✕'; }); } }), cmsg])]));
+    // data theft guard
+    var exOn = h('input', { type: 'checkbox', id: 'rw-exfil' }); exOn.checked = !!c.exfil;
+    var exMode = h('select', { id: 'rw-exfil-mode' }, ['warn', 'client', 'revoke'].map(function (m) { var o = h('option', { value: m, text: t('a_ex_mode_' + m) }); if (c.exfil_mode === m) { o.selected = true; } return o; }));
+    var exX = h('input', { type: 'text', id: 'rw-exfil-excl', value: (c.exfil_excluded || []).join(', ') });
+    box.appendChild(h('fieldset', { class: 'rw-exfil' }, [h('legend', { text: t('a_ex') }), h('p', { class: 'rw-note', text: t('a_ex_intro') }), h('label', {}, [exOn, h('span', { text: t('a_ex_on') })]),
+      field(t('a_ex_mode'), exMode),
+      h('div', { class: 'rw-grid2' }, [field(t('a_ex_files'), num('rw-exfil-files', c.exfil_download_files, 10, 100000)), field(t('a_ex_mb'), num('rw-exfil-mb', c.exfil_download_mb, 10, 1000000)), field(t('a_ex_links'), num('rw-exfil-links', c.exfil_links, 2, 10000)),
+        field(t('a_ex_trash'), num('rw-exfil-trash', c.exfil_trash, 10, 100000)), field(t('a_ex_versions'), num('rw-exfil-versions', c.exfil_versions, 10, 1000000))]),
+      h('p', { class: 'rw-note', text: t('a_ex_hint') }), field(t('a_ex_excl'), exX)]));
+    // alert channels
+    var whUrl = h('input', { type: 'url', id: 'rw-wh-url', value: c.webhook_url || '', placeholder: 'https://example.com/hooks/rewind', autocomplete: 'off' });
+    var ntSrv = h('input', { type: 'url', id: 'rw-nt-server', value: c.ntfy_server || 'https://ntfy.sh', autocomplete: 'off' });
+    var ntTopic = h('input', { type: 'text', id: 'rw-nt-topic', value: c.ntfy_topic || '', autocomplete: 'off', placeholder: 'my-rewind-alerts' });
+    var ntTok = h('input', { type: 'password', id: 'rw-nt-token', value: '', autocomplete: 'new-password', placeholder: c.ntfy_token_set ? '••••••••' : '' });
+    var lvl = h('select', { id: 'rw-ch-level' }, ['frozen', 'all'].map(function (m) { var o = h('option', { value: m, text: t('a_ch_level_' + m) }); if (c.channel_level === m) { o.selected = true; } return o; }));
+    var chMsg = h('span', { 'aria-live': 'polite' }), secOut = h('code', { class: 'rw-secret' });
+    function testCh(ch) { return function () { chMsg.textContent = '…'; api('POST', '/admin/channel-test', { channel: ch }).then(function (r) { chMsg.textContent = r.ok ? '✓ ' + t('a_ch_sent') : '✕ ' + (r.error === 'not_configured' ? t('a_ch_save_first') : r.error); }).catch(function () { chMsg.textContent = '✕'; }); }; }
+    var st = d.channels && d.channels.stats || {};
+    box.appendChild(h('fieldset', { class: 'rw-channels' }, [h('legend', { text: t('a_ch') }), h('p', { class: 'rw-note', text: t('a_ch_intro') }),
+      field(t('a_ch_wh'), whUrl),
+      h('div', { class: 'rw-actions' }, [h('button', { type: 'button', text: t('a_ch_secret_show'), onclick: function () { api('POST', '/admin/webhook-secret', {}).then(function (r) { secOut.textContent = r.secret || t('a_ch_save_first'); }); } }),
+        h('button', { type: 'button', text: t('a_ch_secret_rotate'), onclick: function () { if (root.confirm(t('a_ch_secret_confirm'))) { api('POST', '/admin/webhook-secret', { rotate: true }).then(function (r) { secOut.textContent = r.secret; }); } } }),
+        h('button', { type: 'button', text: t('a_ch_test_wh'), onclick: testCh('webhook') }), secOut]),
+      h('p', { class: 'rw-note', text: t('a_ch_wh_hint') }),
+      h('div', { class: 'rw-grid2' }, [field(t('a_ch_nt_server'), ntSrv), field(t('a_ch_nt_topic'), ntTopic), field(t('a_ch_nt_token'), ntTok), field(t('a_ch_level'), lvl)]),
+      h('div', { class: 'rw-actions' }, [h('button', { type: 'button', text: t('a_ch_test_nt'), onclick: testCh('ntfy') }), chMsg]),
+      h('p', { class: 'rw-note', text: t('a_ch_stats', { p: st.pending || 0, s: st.sent || 0, d: st.dead || 0 }) }), h('p', { class: 'rw-note', text: t('a_ch_privacy') })]));
+    // tamper evident journal
+    var igOut = h('div', { class: 'rw-ig-out', 'aria-live': 'polite' });
+    api('GET', '/admin/integrity').then(function (i) {
+      igOut.textContent = '';
+      igOut.appendChild(h('p', { class: 'rw-ig-state rw-ig-' + i.state, text: t('ig_state_' + i.state) + (i.checkedAt ? ' · ' + fmt(i.checkedAt) : '') }));
+      if (i.started) { igOut.appendChild(h('p', { class: 'rw-note', text: t('ig_since', { date: fmt(i.started), n: i.legacyRows }) })); }
+      if (i.anchor) { igOut.appendChild(h('p', { class: 'rw-note' }, [t('ig_anchor') + ' ', h('code', { text: i.anchor })])); }
+    }).catch(function () {});
+    box.appendChild(h('fieldset', { class: 'rw-integrity' }, [h('legend', { text: t('ig_title') }), h('p', { class: 'rw-note', text: t('ig_intro') }), igOut, h('div', { class: 'rw-actions' }, [h('button', { type: 'button', class: 'primary', text: t('ig_verify'), onclick: function (e) {
+      var b = e.currentTarget; b.disabled = true; igOut.textContent = '…';
+      api('POST', '/admin/verify', {}).then(function (r) {
+        b.disabled = false; igOut.textContent = '';
+        igOut.appendChild(h('p', { class: 'rw-ig-state ' + (r.ok ? 'rw-ig-ok' : 'rw-ig-broken'), text: r.ok ? '✓ ' + t('ig_ok') : '✕ ' + t('ig_broken', { n: r.firstBroken ? r.firstBroken.seq : '?', why: r.firstBroken ? t('ig_why_' + r.firstBroken.reason) : '' }) }));
+        igOut.appendChild(h('p', { class: 'rw-note', text: t('ig_counts', { n: r.checked, a: r.anchors, s: r.seals.ok, e: r.seals.expired }) }));
+        if (r.anchor) { igOut.appendChild(h('p', { class: 'rw-note' }, [t('ig_anchor') + ' ', h('code', { text: r.anchor })])); }
+      }).catch(function () { b.disabled = false; igOut.textContent = '✕'; });
+    } })]), h('p', { class: 'rw-note', text: t('ig_cli') })]));
     box.appendChild(h('fieldset', {}, [field(t('a_email'), email), field(t('a_excluded'), excl)]));
     box.appendChild(h('div', { class: 'rw-actions' }, [
       h('button', { class: 'primary', type: 'button', text: t('a_save'), onclick: save }),
@@ -111,7 +155,9 @@
   }
   function save() {
     var mode = (box.querySelector('input[name="rw-mode"]:checked') || {}).value || 'observe', v = function (id) { return box.querySelector('#' + id).value; };
-    var body = { enabled: box.querySelector('#rw-enabled').checked, mode: mode, observe_level: v('rw-obs'), freeze_level: v('rw-frz'), window: v('rw-win'), min_events: v('rw-min'), retention_days: v('rw-ret'), email: v('rw-email'), excluded_users: v('rw-excluded'), canary: box.querySelector('#rw-canary').checked, canary_folders: v('rw-canary-folders') };
+    var tok = v('rw-nt-token');
+    var body = { enabled: box.querySelector('#rw-enabled').checked, mode: mode, observe_level: v('rw-obs'), freeze_level: v('rw-frz'), window: v('rw-win'), min_events: v('rw-min'), retention_days: v('rw-ret'), email: v('rw-email'), excluded_users: v('rw-excluded'), canary: box.querySelector('#rw-canary').checked, canary_folders: v('rw-canary-folders') , exfil: box.querySelector('#rw-exfil').checked, exfil_mode: v('rw-exfil-mode'), exfil_download_files: v('rw-exfil-files'), exfil_download_mb: v('rw-exfil-mb'), exfil_links: v('rw-exfil-links'), exfil_trash: v('rw-exfil-trash'), exfil_versions: v('rw-exfil-versions'), exfil_excluded: v('rw-exfil-excl'), webhook_url: v('rw-wh-url'), ntfy_server: v('rw-nt-server'), ntfy_topic: v('rw-nt-topic'), channel_level: v('rw-ch-level')};
+    if (tok !== '') { body.ntfy_token = tok; }
     api('POST', '/admin/config', body).then(function () { msg.textContent = '✓ ' + t('a_saved'); }).catch(function (e) { msg.textContent = '✕ ' + ((e.data && e.data.bad) || []).join(', '); });
   }
   function load() { return api('GET', '/admin/config').then(render); }

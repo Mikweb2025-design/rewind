@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Rewind\AppInfo;
 
 use OCA\Rewind\Dashboard\RewindWidget;
+use OCA\Rewind\Listener\ExfilListener;
 use OCA\Rewind\Listener\FileEventListener;
 use OCA\Rewind\Listener\LoadFilesScriptsListener;
 use OCA\Rewind\Listener\UserDeletedListener;
@@ -20,6 +21,8 @@ use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
+use OCP\Files\Events\Node\BeforeNodeReadEvent;
+use OCP\Share\Events\ShareCreatedEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeCreatedEvent;
 use OCP\Files\Events\Node\NodeDeletedEvent;
@@ -42,6 +45,8 @@ class Application extends App implements IBootstrap {
 		foreach ([BeforeNodeDeletedEvent::class, NodeCreatedEvent::class, NodeWrittenEvent::class, NodeRenamedEvent::class, NodeCopiedEvent::class, NodeDeletedEvent::class] as $e) {
 			$context->registerEventListener($e, FileEventListener::class);
 		}
+		$context->registerEventListener(BeforeNodeReadEvent::class, ExfilListener::class);
+		$context->registerEventListener(ShareCreatedEvent::class, ExfilListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		// "Rewind to…" in the Files app (string: the class belongs to the files app)
 		$context->registerEventListener('OCA\\Files\\Event\\LoadAdditionalScriptsEvent', LoadFilesScriptsListener::class);
@@ -56,6 +61,10 @@ class Application extends App implements IBootstrap {
 		}
 		$config->touchInstall(time());
 		\OCP\Util::connectHook('OC_Filesystem', 'preSetup', $this, 'addStorageWrapper');
+		// data theft guard: people emptying the trash bin or deleting versions
+		\OCP\Util::connectHook('\OCP\Trashbin', 'preDelete', ExfilListener::class, 'trashDelete');
+		\OCP\Util::connectHook('\OCP\Trashbin', 'preDeleteAll', ExfilListener::class, 'trashDeleteAll');
+		\OCP\Util::connectHook('\OCP\Versions', 'preDelete', ExfilListener::class, 'versionDelete');
 	}
 
 	/** hook handler: wrap the home storage of accounts that have an active freeze */

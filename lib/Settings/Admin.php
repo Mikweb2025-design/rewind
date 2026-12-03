@@ -16,6 +16,7 @@ class Admin implements ISettings {
 		Util::addScript('rewind', 'rw-i18n');
 		Util::addScript('rewind', 'rw-admin');
 		Util::addStyle('rewind', 'rewind');
+		Util::addStyle('rewind', 'rw-center');
 		return new TemplateResponse('rewind', 'admin', [], '');
 	}
 

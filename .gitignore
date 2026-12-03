@@ -2,3 +2,4 @@ PLAN.md
 __pycache__/
 *.pyc
 dist/
+docs/dev/shots/

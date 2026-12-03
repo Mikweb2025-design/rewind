@@ -41,6 +41,14 @@ class FreezeWrapper extends Wrapper {
 		}
 	}
 
+	/** false when a data theft freeze blocks reading of this path for the current device */
+	private function readable(string $path): bool {
+		if ($this->home && !str_starts_with(ltrim($path, '/'), 'files/') && trim($path, '/') !== 'files') {
+			return true;
+		}
+		return !$this->freeze->isReadBlocked($this->uid, $this->client);
+	}
+
 	public function mkdir(string $path): bool {
 		$this->guard($path);
 		return parent::mkdir($path);
@@ -69,6 +77,8 @@ class FreezeWrapper extends Wrapper {
 	public function fopen(string $path, string $mode) {
 		if ($mode !== 'r' && $mode !== 'rb') {
 			$this->guard($path);
+		} elseif (!self::$bypass && $this->readable($path) === false) {
+			throw new ForbiddenException('Rewind: this device is blocked (data theft protection)', false);
 		}
 		return parent::fopen($path, $mode);
 	}

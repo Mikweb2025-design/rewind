@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind security widgets - harness</title>
+<link rel="stylesheet" href="../../css/rw-security.css">
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f4f6fb; color: #1b2233; }
+  body.dark { background: #0b0f1f; color: #e9eeff; }
+  main { max-width: 1120px; margin: 0 auto; padding: 18px 16px 60px; }
+  h1 { font-size: 1.1rem; margin: 0 0 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  h1 button { font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 99px; border: 1px solid #8893; background: transparent; color: inherit; cursor: pointer; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; margin-top: 24px; }
+  .card { padding: 18px; border-radius: 18px; background: #ffffff; box-shadow: 0 0 0 1px rgba(40,70,160,.12); }
+  body.dark .card { background: #121a36; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
+  .checks { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .checks span { display: inline-flex; gap: 8px; align-items: center; }
+  #log { font: 12px ui-monospace, monospace; opacity: .7; margin-top: 8px; min-height: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rewind security widgets
+    <button id="b-theme" type="button">dark / light</button>
+    <button id="b-attack" type="button">start attack now</button>
+    <button id="b-seek" type="button">seek -30 min</button>
+    <button id="b-pause" type="button">pause</button>
+  </h1>
+  <div id="radar"></div>
+  <div id="log"></div>
+  <div class="row">
+    <div class="card"><div id="g1"></div></div>
+    <div class="card"><div id="g2"></div></div>
+    <div class="card"><div id="g3"></div></div>
+  </div>
+  <div class="row">
+    <div class="card"><div id="spark"></div></div>
+    <div class="card"><div class="checks" id="checks"></div></div>
+  </div>
+</main>
+<script src="../../js/rw-radar.js"></script>
+<script src="../../js/rw-gauge.js"></script>
+<script>
+(function () {
+  var Q = new URLSearchParams(location.search);
+  var EN = {
+    rad_title: 'Live radar of file changes', rad_kbd: 'Arrow keys move between changes, Enter selects.', rad_empty: 'No devices yet', rad_live: 'Live', rad_play: 'Play', rad_pause: 'Pause', rad_scrub: 'Time scrubber, last 60 minutes',
+    rad_now: 'now', rad_seen: 'seen {t} ago', rad_frozen: 'frozen', rad_ago: '{t} ago', rad_back: '{t} back', rad_t_s: '{n} s', rad_t_m: '{n} min', rad_t_h: '{n} h',
+    rad_risk_ok: 'Normal', rad_risk_warn: 'Unusual', rad_risk_bad: 'Dangerous', rad_tip_risk: 'Risk {n}',
+    rad_kind_change: 'Change', rad_kind_encrypted: 'Encrypted write', rad_kind_ransom_name: 'Ransom-like name', rad_kind_decoy: 'Decoy touched', rad_kind_download: 'Download', rad_kind_share: 'Share', rad_kind_delete: 'Delete',
+    rad_alert: 'Alert: {kind} on {device}: {name}', rad_sel: '{device}, {name}, {kind}, risk {n}',
+    gauge_label: 'Security score', gauge_grade: 'Grade {g}', gauge_delta: '{d} since the last check', gauge_band_bad: 'At risk', gauge_band_warn: 'Fair', gauge_band_ok: 'Strong',
+    spark_tip: '{date}: {score}', spark_label: 'Score history, {n} days, from {from} to {to}'
+  };
+  function t(k, p) { var s = EN[k] !== undefined ? EN[k] : k; return p ? s.replace(/\{(\w+)\}/g, function (m, n) { return p[n] !== undefined ? p[n] : m; }) : s; }
+  // rad_sel uses {risk} in the widget; keep both spellings working
+  EN.rad_sel = '{device}, {name}, {kind}, risk {risk}';
+
+  if (Q.get('theme') === 'dark' || (!Q.get('theme') && matchMedia('(prefers-color-scheme: dark)').matches)) { document.body.classList.add('dark', 'rw-sec-theme-dark'); } else { document.body.classList.add('rw-sec-theme-light'); }
+  var reduce = Q.get('reduce') === '1';
+  var N = +Q.get('n') || 140, ATTACK_AT = Q.has('attack') ? +Q.get('attack') : 5;
+
+  var devices = [
+    { id: 'mac', label: 'MacBook Pro', frozen: false, lastSeen: 0 },
+    { id: 'iph', label: 'iPhone 15', frozen: false, lastSeen: 0 },
+    { id: 'win', label: 'Office PC (Windows)', frozen: false, lastSeen: 0 },
+    { id: 'nas', label: 'NAS sync', frozen: false, lastSeen: 0 },
+    { id: 'and', label: 'Android tablet', frozen: false, lastSeen: 0 }
+  ];
+  var names = ['Budget_2026.xlsx', 'Contract_final.docx', 'IMG_4412.heic', 'notes/meeting.md', 'Projects/site/index.html', 'Invoices/2026-03.pdf', 'Photos/Holiday/DSC_0198.jpg', 'backup.zip', 'todo.txt', 'Taxes/2025/return.pdf'];
+  var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  var t0 = Math.floor(Date.now() / 1000), events = [], id = 1;
+  for (var i = 0; i < N; i++) {
+    var d = devices[Math.floor(rnd() * devices.length)], risk = rnd() < 0.82 ? rnd() * 28 : 30 + rnd() * 35;
+    events.push({ id: id++, ts: t0 - Math.floor(rnd() * 3500) - 20, deviceId: d.id, risk: risk, bytes: Math.floor(Math.pow(10, 2.5 + rnd() * 5.5)), kind: rnd() < 0.1 ? 'download' : (rnd() < 0.06 ? 'share' : (rnd() < 0.05 ? 'delete' : 'change')), name: names[Math.floor(rnd() * names.length)] });
+  }
+  var attackStart = null, attackN = 0;
+  function startAttack() { if (attackStart === null) { attackStart = Date.now(); } }
+  var radar = RWRadar.mount(document.getElementById('radar'), { t: t, reducedMotion: reduce, onSelect: function (ev) { document.getElementById('log').textContent = 'selected #' + ev.id + ' ' + ev.name + ' (' + ev.kind + ', risk ' + Math.round(ev.risk) + ')'; } });
+  function tick() {
+    var now = Math.floor(Date.now() / 1000);
+    if (attackStart === null && ATTACK_AT >= 0 && Date.now() - T0 > ATTACK_AT * 1000) { startAttack(); }
+    if (attackStart !== null) {
+      var el = (Date.now() - attackStart) / 1000;
+      if (el < 9) { for (var k = 0; k < 4; k++) { events.push({ id: id++, ts: now, deviceId: 'win', risk: k === 0 ? 96 : 82, bytes: 2e5 + Math.floor(rnd() * 8e6), kind: k % 2 ? 'ransom_name' : 'encrypted', name: 'Docs/report_' + (++attackN) + '.docx.locked' }); } }
+      else { devices[2].frozen = true; }
+    }
+    devices.forEach(function (dv) { if (!dv.frozen) { dv.lastSeen = now - Math.floor(rnd() * 40); } });
+    if (devices[2].frozen && !devices[2].lastSeen) { devices[2].lastSeen = now - 9; }
+    radar.update({ now: now, windowSec: 3600, devices: devices.map(function (x) { return Object.assign({}, x); }), events: events });
+  }
+  var T0 = Date.now();
+  tick(); setInterval(tick, 1000);
+  window.__h = { radar: radar, startAttack: startAttack, events: events, addBurst: function (n) { var now = Math.floor(Date.now() / 1000); for (var i = 0; i < n; i++) { events.push({ id: id++, ts: now - Math.floor(rnd() * 3500), deviceId: devices[Math.floor(rnd() * 5)].id, risk: rnd() * 100, bytes: Math.floor(Math.pow(10, 2 + rnd() * 6)), kind: 'change', name: 'file_' + i + '.txt' }); } tick(); } };
+
+  document.getElementById('b-theme').onclick = function () { var d = document.body.classList.toggle('dark'); document.body.classList.toggle('rw-sec-theme-dark', d); document.body.classList.toggle('rw-sec-theme-light', !d); };
+  document.getElementById('b-attack').onclick = startAttack;
+  document.getElementById('b-seek').onclick = function () { radar.seek(1800); };
+  var paused = false; document.getElementById('b-pause').onclick = function () { paused = !paused; radar.setPaused(paused); this.textContent = paused ? 'resume' : 'pause'; };
+
+  var gs = [[35, 'D', 29], [72, 'B', 66], [96, 'A+', 90]];
+  window.__gauges = gs.map(function (c, i) { var g = RWGauge.mount(document.getElementById('g' + (i + 1)), { t: t, reducedMotion: reduce }); g.set(c[0], { grade: c[1], previous: c[2] }); return g; });
+  var series = []; var v = 52; for (var j = 29; j >= 0; j--) { v = Math.max(20, Math.min(99, v + (rnd() - 0.38) * 9)); series.push({ ts: t0 - j * 86400, score: Math.round(v) }); }
+  window.__spark = RWGauge.sparkline(document.getElementById('spark'), series, { t: t, reducedMotion: reduce });
+  var ch = document.getElementById('checks');
+  [['ok', 'Backups'], ['warn', 'Retention'], ['bad', 'Decoys'], ['na', 'Notifications']].forEach(function (c) { var s = document.createElement('span'); s.appendChild(RWGauge.checkRing(c[0])); s.appendChild(document.createTextNode(c[1])); ch.appendChild(s); });
+}());
+</script>
+</body>
+</html>

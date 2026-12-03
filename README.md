@@ -15,10 +15,26 @@ your files, Rewind notices within seconds, freezes the attacking device and lets
 | **Decoy files** | Tripwires in every account (`!Rewind-canary (do not edit).pdf/.docx`). Ransomware encrypts everything it finds, so a single changed, renamed, deleted or encrypted decoy freezes the device at once, without waiting for volume. A decoy deleted in the web interface by the owner is only a warning and comes back immediately. Switch in the admin settings (on by default). |
 | **Rewind to… in the Files app** | Right-click any file or folder, pick a moment (1 hour, 1 day, 1 week, custom date), see the preview and rewind, without leaving Files. |
 | **Coverage check** | For admins: how far back a rewind can reach (version and trash retention, active apps, cron vs ajax, share of files with versions), with the recommended settings, and a weekly notification when it is not enough. |
-| **occ and Dashboard widget** | `occ rewind:status`, `occ rewind:restore <user> <path> <datetime> [--dry-run]`, `occ rewind:incidents [--unfreeze <user>]`; a Dashboard widget with shield state, last incident and last rewind. |
+| **occ and Dashboard widget** | `occ rewind:status`, `occ rewind:restore <user> <path> <datetime> [--dry-run]`, `occ rewind:incidents [--unfreeze <user>]`, `occ rewind:verify`, `occ rewind:lockdown <user> [--lift]`, `occ rewind:drill-attack <user>`; a Dashboard widget with shield state, last incident and last rewind. |
+| **Security Center** | A 0 to 100 **security score** of the server (or of your own account) with a fix for every weak spot, a **live attack radar**, a harmless **attack drill** that tests your shield end to end, and a **lockdown** panic button. |
+| **Data theft guard** | Mass downloads, bulk public links, mass sharing and wiping of trash and versions are detected too, and can freeze the device or revoke the new links. |
+| **Tamper-evident journal** | Hash-chained records and sealed journal blocks (`occ rewind:verify`), a signed forensic export of every incident report, signed webhook and ntfy alerts. |
 | **Admin** | Switch on/off, mode (warn only / freeze device / freeze account), thresholds, retention, alert email, accounts not watched, decoys, list of frozen accounts and incidents. |
 
 Everything runs inside your Nextcloud: no external service, no telemetry. English, German, Italian.
+
+### Security Center (0.4.0)
+
+| Score and advice | Live radar during an attack | Attack drill | Lockdown | Report with integrity proof |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/sec-1-score.png" width="150"> | <img src="docs/screenshots/sec-2-radar.png" width="150"> | <img src="docs/screenshots/sec-3-drill.png" width="150"> | <img src="docs/screenshots/sec-4-lockdown.png" width="150"> | <img src="docs/screenshots/sec-5-report.png" width="150"> |
+
+* **Score.** The checks and weights are in `lib/Domain/Posture.php`; a failing critical check (shield off, journal broken, lockdown) caps the score at 74.
+* **Attack drill.** Only the folder `Rewind-Drill` of the account that starts it is touched, through the normal file API with its own device label, and it is deleted afterwards. In *warn only* mode the drill shows that the attack was detected but not stopped. It refuses to run while the account is frozen or has an open incident.
+* **Data theft guard.** Thresholds are floors, the normal of each account is learned on top; sync clients, ranged reads, previews and the retention job are ignored. A device frozen by this guard cannot read or download either.
+* **Lockdown.** Writes frozen, all other sessions and app passwords revoked, public links removed and recorded (the owner can re-create those without a password), administrators notified. Only an administrator (or `occ rewind:lockdown <user> --lift`) lifts it.
+* **Integrity.** The chain secret lives in the app config; put `'rewind_chain_secret' => '...'` into `config.php` to keep it outside the database. Keep a copy of a recent anchor (`occ rewind:verify --anchor`) somewhere else: an attacker with full database access could rewrite the chain, but not the copy you hold. Journal rows older than the update are *legacy* and not covered.
+* **Alerts.** Webhook receivers verify `X-Rewind-Signature` with the shared secret (HMAC-SHA256 over `timestamp + "." + body`) and reject timestamps older than 5 minutes. Private network targets need `allow_local_remote_servers` in `config.php`.
 
 ### Screenshots
 

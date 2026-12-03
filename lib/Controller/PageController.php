@@ -24,8 +24,13 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
 		Util::addScript(Application::APP_ID, 'rw-i18n');
+		Util::addScript(Application::APP_ID, 'rw-gauge');
+		Util::addScript(Application::APP_ID, 'rw-radar');
 		Util::addScript(Application::APP_ID, 'rw-app');
+		Util::addScript(Application::APP_ID, 'rw-center');
 		Util::addStyle(Application::APP_ID, 'rewind');
+		Util::addStyle(Application::APP_ID, 'rw-security');
+		Util::addStyle(Application::APP_ID, 'rw-center');
 		return new TemplateResponse(Application::APP_ID, 'main');
 	}
 }

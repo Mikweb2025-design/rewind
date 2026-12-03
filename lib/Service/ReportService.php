@@ -12,7 +12,7 @@ use OCA\Rewind\Domain\Report;
 
 /** Incident report: everything about one attack on one page (timeline, affected files, key moments, what was undone). */
 class ReportService {
-	public function __construct(private Journal $journal, private FreezeService $freeze, private RewindService $rewind) {
+	public function __construct(private Journal $journal, private FreezeService $freeze, private RewindService $rewind, private \OCP\IDBConnection $db) {
 	}
 
 	public function build(array $incident, int $now): array {
@@ -33,6 +33,16 @@ class ReportService {
 		$affected = Report::affected($rows, $incident['client']);
 		$canaries = count(array_filter($affected, fn ($a) => Canary::isCanaryPath($a['path']) || Canary::isDerivative(basename($a['path']))));
 		$moments = Report::moments($incident, $rows, $freezes, $op);
+		// lockdowns of the account in this period are moments of the timeline too
+		$ld = $this->db->getQueryBuilder();
+		$ld->select('started', 'lifted')->from('rw_lockdown')->where($ld->expr()->eq('uid', $ld->createNamedParameter($uid)))->andWhere($ld->expr()->lte('started', $ld->createNamedParameter($to)))->orderBy('id', 'ASC');
+		foreach ($ld->executeQuery()->fetchAll() as $l) {
+			$moments[] = ['ts' => (int)$l['started'], 'what' => 'lockdown'];
+			if ($l['lifted'] !== null) {
+				$moments[] = ['ts' => (int)$l['lifted'], 'what' => 'lockdown_lifted'];
+			}
+		}
+		usort($moments, fn ($a, $b) => $a['ts'] <=> $b['ts']);
 		$tlFrom = $incident['started'] - 300;
 		$tlTo = min($now, max($incident['lastSeen'], $op['created'] ?? 0) + 300);
 		$byAction = ['create' => 0, 'write' => 0, 'rename' => 0, 'delete' => 0, 'copy' => 0];

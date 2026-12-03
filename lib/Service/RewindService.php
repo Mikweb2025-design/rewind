@@ -33,6 +33,7 @@ class RewindService {
 		private AlertService $alerts,
 		private LoggerInterface $logger,
 		private CanaryService $canary,
+		private ChainService $chain,
 	) {
 	}
 
@@ -77,6 +78,10 @@ class RewindService {
 		// large rewinds (S3 copies objects) can take minutes: finish even when the browser or a proxy gives up
 		ignore_user_abort(true);
 		@set_time_limit(0);
+		// occ and background jobs have no session: the trash bin and the versions app restore on behalf of the logged in account
+		if (!\OC_User::getUser()) {
+			\OC_User::setUserId($uid);
+		}
 		$prev = $this->preview($uid, $folder, $ts, $now);
 		$op = $this->createOperation($uid, $folder, $ts, $now, $prev['counts']);
 		Journal::$op = $op;
@@ -108,6 +113,7 @@ class RewindService {
 		$q = $this->db->getQueryBuilder();
 		$q->update('rw_operation')->set('status', $q->createNamedParameter($status))->set('result', $q->createNamedParameter(json_encode(['done' => $done, 'failed' => array_slice($failed, 0, 200)])))
 			->where($q->expr()->eq('id', $q->createNamedParameter($op, IQueryBuilder::PARAM_INT)))->executeStatement();
+		$this->chain->record('rewind', $uid, (string)$op, ['folder' => '/' . trim($folder, '/'), 'to' => $ts, 'status' => $status, 'done' => $done, 'failed' => count($failed), 'by' => $by, 'incident' => $incidentId], $now);
 		if ($incidentId !== null) {
 			$this->incidents->setStatus($incidentId, 'rewound', $op);
 			$this->alerts->clear($incidentId);

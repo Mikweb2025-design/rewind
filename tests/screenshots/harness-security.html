@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind Security Center screenshot harness</title>
+<link rel="stylesheet" href="../../css/rewind.css">
+<link rel="stylesheet" href="../../css/rw-security.css">
+<link rel="stylesheet" href="../../css/rw-center.css">
+<style>
+  h2, h3 { color: #222; } p { color: #444; }
+  :root { --color-main-background: #171f2f; --color-main-text: #e8ecf5; --color-text-maxcontrast: #9aa6bd; --color-border: #2a3550; --color-border-dark: #3a4766; --color-primary-element: #3b82f6; --color-background-dark: #202a40; --color-background-hover: #26324c; }
+  html, body { margin: 0; height: 100%; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--color-main-text);
+    background: radial-gradient(900px 600px at 85% 90%, #1d6fd0 0, transparent 60%), radial-gradient(700px 500px at 0 80%, #2a8be8 0, transparent 55%), linear-gradient(180deg, #0a1030, #0c1a4a); }
+  .nc-top { position: fixed; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center; gap: 18px; padding: 0 16px; z-index: 3; color: #fff; }
+  .nc-logo { display: inline-flex; } .nc-logo i { width: 18px; height: 18px; border: 4px solid #fff; border-radius: 50%; margin-right: -4px; } .nc-logo i:nth-child(2) { width: 24px; height: 24px; }
+  #content { position: fixed; top: 50px; left: 0; right: 0; bottom: 0; }
+  .rw-m { z-index: 50; }
+</style>
+</head>
+<body data-theme-dark>
+<div class="nc-top"><span class="nc-logo"><i></i><i></i><i></i></span><b style="font-weight:600">Rewind</b></div>
+<div id="content"><div class="rw-scroll"><div id="rw-root" class="rw-root"></div></div></div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search), state = params.get('state') || 'security';
+  var now = Math.floor(Date.now() / 1000), H = 3600;
+  var POSTURE = {"score": 75, "grade": "C", "scope": "instance", "capped": false, "confidence": 1, "checks": [{"id": "shield_mode", "status": "warn", "weight": 15, "points": 7.5, "title": "posture.shield_mode.title", "detail": {"key": "posture.shield_mode.detail.warn", "params": {"mode": "warn"}}, "fix": {"kind": "setting", "key": "shield_mode", "value": "freeze_device", "textKey": "posture.shield_mode.fix"}}, {"id": "decoys", "status": "ok", "weight": 8, "points": 8, "title": "posture.decoys.title", "detail": {"key": "posture.decoys.detail.ok", "params": []}, "fix": null}, {"id": "versions", "status": "warn", "weight": 10, "points": 8.6, "title": "posture.versions.title", "detail": {"key": "posture.versions.detail.warn", "params": {"pct": 86}}, "fix": {"kind": "link", "key": "coverage", "textKey": "posture.versions.fix"}}, {"id": "trash", "status": "ok", "weight": 6, "points": 6, "title": "posture.trash.title", "detail": {"key": "posture.trash.detail.ok", "params": []}, "fix": null}, {"id": "retention", "status": "ok", "weight": 10, "points": 10, "title": "posture.retention.title", "detail": {"key": "posture.retention.detail.ok", "params": {"days": 45, "target": 30}}, "fix": null}, {"id": "drill", "status": "ok", "weight": 8, "points": 8, "title": "posture.drill.title", "detail": {"key": "posture.drill.detail.ok", "params": {"days": 12}}, "fix": null}, {"id": "cron", "status": "ok", "weight": 6, "points": 6, "title": "posture.cron.title", "detail": {"key": "posture.cron.detail.ok", "params": {"mode": "cron"}}, "fix": null}, {"id": "alert_email", "status": "bad", "weight": 5, "points": 0, "title": "posture.alert_email.title", "detail": {"key": "posture.alert_email.detail.bad", "params": []}, "fix": {"kind": "setting", "key": "alert_email", "value": "", "textKey": "posture.alert_email.fix"}}, {"id": "webhook", "status": "warn", "weight": 3, "points": 1.5, "title": "posture.webhook.title", "detail": {"key": "posture.webhook.detail.warn", "params": []}, "fix": {"kind": "setting", "key": "webhook_url", "value": "", "textKey": "posture.webhook.fix"}}, {"id": "twofactor", "status": "bad", "weight": 10, "points": 3.8, "title": "posture.twofactor.title", "detail": {"key": "posture.twofactor.detail.bad", "params": {"pct": 38}}, "fix": {"kind": "link", "key": "twofactor", "textKey": "posture.twofactor.fix"}}, {"id": "app_passwords", "status": "warn", "weight": 6, "points": 3, "title": "posture.app_passwords.title", "detail": {"key": "posture.app_passwords.detail.warn", "params": {"total": 4, "stale": 2}}, "fix": {"kind": "link", "key": "security", "textKey": "posture.app_passwords.fix"}}, {"id": "admin_count", "status": "ok", "weight": 4, "points": 4, "title": "posture.admin_count.title", "detail": {"key": "posture.admin_count.detail.ok", "params": {"count": 2}}, "fix": null}, {"id": "public_links", "status": "bad", "weight": 8, "points": 2.48, "title": "posture.public_links.title", "detail": {"key": "posture.public_links.detail.bad", "params": {"total": 14, "noPassword": 9, "noExpiry": 11}}, "fix": {"kind": "link", "key": "links", "textKey": "posture.public_links.fix"}}, {"id": "incidents_open", "status": "ok", "weight": 6, "points": 6, "title": "posture.incidents_open.title", "detail": {"key": "posture.incidents_open.detail.ok", "params": {"count": 0}}, "fix": null}, {"id": "frozen_accounts", "status": "ok", "weight": 3, "points": 3, "title": "posture.frozen_accounts.title", "detail": {"key": "posture.frozen_accounts.detail.ok", "params": {"count": 0}}, "fix": null}, {"id": "lockdown", "status": "ok", "weight": 5, "points": 5, "title": "posture.lockdown.title", "detail": {"key": "posture.lockdown.detail.ok", "params": []}, "fix": null}, {"id": "journal_integrity", "status": "ok", "weight": 8, "points": 8, "title": "posture.journal_integrity.title", "detail": {"key": "posture.journal_integrity.detail.ok", "params": []}, "fix": null}]};
+  var attack = state === 'radar' || state === 'drillrun';
+  var status = { uid: 'anna', now: now, enabled: true, mode: 'client', available: true, journalFrom: now - 18 * 86400, frozen: false, frozenAll: false, incidents: [], recentIncidents: [], operations: [], retentionDays: 90, canary: true, isAdmin: true, lockdown: null,
+    drill: { id: 5, uid: 'anna', ts: now - 2 * 86400, sampled: 30, ok: 27, bad: 0, neutral: 3, score: 100, level: 'good', oldest: now - 17 * 86400, byOutcome: { ok: 27 } } };
+  if (state === 'radar') { status.incidents = [{ id: 7, uid: 'anna', client: 'dev3', ua: 'Mozilla/5.0 mirall/3.13', ip: '192.168.1.42', started: now - 95, lastSeen: now - 5, score: 92, files: 214, reasons: ['volume', 'ransom_names', 'encrypted_content'], sample: [], status: 'open', opId: null }]; }
+  function rnd(i) { var x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  var points = []; for (var d = 30; d >= 0; d--) { points.push({ ts: now - d * 86400, score: Math.round(56 + (30 - d) * 0.62 + 3 * Math.sin(d)) }); }
+  POSTURE.trend = { points: points, latest: 75, previous: 71, delta: 4, direction: 'up' }; POSTURE.actions = { app_passwords: 'stale_tokens', public_links: 'links_expire' }; POSTURE.generated = now;
+  var posture = Object.assign({ admin: true, lockdown: null, lastLockdown: null }, POSTURE);
+  var devices = [
+    { id: 'd1', uid: 'anna', client: 'c1', label: 'Nextcloud Desktop', frozen: false, lastSeen: now - 30, risk: 14 }, { id: 'd2', uid: 'anna', client: 'c2', label: 'Browser', frozen: false, lastSeen: now - 120, risk: 12 },
+    { id: 'd3', uid: 'anna', client: 'dev3', label: 'Windows PC (192.168.1.42)', frozen: false, lastSeen: now - 5, risk: attack ? 100 : 10 }, { id: 'd4', uid: 'anna', client: 'c4', label: 'Android', frozen: false, lastSeen: now - 900, risk: 8 }];
+  var events = [], id = 1;
+  for (var i = 0; i < 150; i++) { var dv = ['d1', 'd1', 'd2', 'd4'][Math.floor(rnd(i) * 4)], ts = now - Math.floor(rnd(i + 5) * 3400) - 130; var act = rnd(i + 9) > .8 ? 'download' : 'change';
+    events.push({ id: id++, ts: ts, deviceId: dv, risk: act === 'download' ? 6 : 12, bytes: Math.floor(Math.pow(10, 3 + rnd(i + 2) * 4)), kind: act, name: ['budget.ods', 'IMG_2041.jpg', 'notes.md', 'Offer.odt'][i % 4], path: '/Documents/x', uid: 'anna', rewind: false }); }
+  if (attack) { for (var k = 0; k < 70; k++) { var tt = now - 420 + Math.floor(k * 5.6); events.push({ id: id++, ts: tt, deviceId: 'd3', risk: k % 7 === 0 ? 100 : 85, bytes: 18000 + k * 300, kind: k % 7 === 0 ? 'ransom_name' : 'encrypted', name: 'invoice-' + k + '.pdf.locked', path: '/Family/x', uid: 'anna', rewind: false }); } }
+  var drillRes = { mode: 'client', detectMs: 1800, freezeMs: 2100, blocked: true, encrypted: 5, total: 12, restored: 12, restoreTotal: 12, exact: true, extra: 0, restoreMs: 640,
+    verdict: { level: 'good', headline: { detect: '1.8', freeze: '2.1', restored: '12/12' }, facts: ['freeze_blocks_writes', 'restored_exact'], advice: [] }, folder: '/Rewind-Drill/run-1', files: [] };
+  var hist = [{ id: 3, uid: 'anna', started: now - 2 * 86400, finished: now - 2 * 86400 + 9, status: 'done', result: drillRes }, { id: 2, uid: 'anna', started: now - 9 * 86400, finished: now - 9 * 86400 + 9, status: 'done', result: Object.assign({}, drillRes, { detectMs: 2400, freezeMs: null, blocked: null, verdict: { level: 'warn', headline: { detect: '2.4', freeze: null, restored: '12/12' }, facts: ['detected_not_frozen', 'restored_exact'], advice: ['switch_to_freeze'] } }) }];
+  var step = 0;
+  var realFetch = window.fetch;
+  window.fetch = function (u, init) {
+    u = String(u); var m = (init && init.method) || 'GET', body, delay = 0;
+    function reply(b) { return new Promise(function (res) { setTimeout(function () { res({ ok: true, status: 200, json: function () { return Promise.resolve(b); } }); }, delay); }); }
+    if (u.indexOf('/api/status') >= 0) { body = status; }
+    else if (u.indexOf('/api/histogram') >= 0) { body = { from: now - 86400, to: now, bucket: 900, buckets: [[now - 900, 3, 0]] }; }
+    else if (u.indexOf('/api/activity') >= 0) { body = { items: [] }; }
+    else if (u.indexOf('/api/drill') >= 0) { body = { latest: null, history: [] }; }
+    else if (u.indexOf('/api/posture') >= 0 && m === 'GET') { body = posture; }
+    else if (u.indexOf('/api/radar') >= 0) { var after = +(/after=(\d+)/.exec(u) || [0, 0])[1]; body = { now: now, windowSec: 3600, devices: devices, events: events.filter(function (e) { return e.id > after; }), incidents: status.incidents, frozen: attack, all: false }; }
+    else if (u.indexOf('/api/lockdown') >= 0 && m === 'GET') { body = { sessions: 3, appPasswords: 4, links: 5, active: false }; }
+    else if (u.indexOf('/admin/attack-drill') >= 0 && m === 'GET') { body = { history: hist, folder: 'Rewind-Drill' }; }
+    else if (/\/admin\/attack-drill\/\d+\/step/.test(u)) { delay = 350; step++; var ph = ['attack', 'attack', 'attack', 'restore', 'verify', 'cleanup', 'done'][Math.min(step - 1, 6)];
+      body = { ok: true, done: ph === 'done', phase: ph, encrypted: Math.min(12, step * 2), total: 12, detectMs: step > 1 ? 1800 : null, freezeMs: step > 2 ? 2100 : null, blocked: step > 3 ? true : null, mode: 'client', restored: 12, result: ph === 'done' ? drillRes : null }; }
+    else if (u.indexOf('/admin/attack-drill') >= 0) { body = { ok: true, id: 9, nonce: 'abc' }; }
+    else if (u.indexOf('/admin/integrity') >= 0) { body = { started: now - 20 * 86400, legacyRows: 858, anchor: 'rwa1:412:' + now + ':6a153a16ad63671a246419e5703b9ac510fcf86566505861d64f2d6964e5c1f1', state: 'ok', checkedAt: now - 3 * H, recent: [] }; }
+    else if (u.indexOf('/admin/verify') >= 0) { delay = 600; body = { ok: true, checked: 412, legacy: 858, anchors: 40, seals: { checked: 96, ok: 96, expired: 0, broken: [] }, anchor: 'rwa1:412:' + now + ':6a15', firstBroken: null }; }
+    else if (u.indexOf('/admin/lockdown') >= 0) { body = { active: [] }; }
+    else if (/\/api\/incident\/\d+\/report/.test(u)) { delay = 150; body = window.__report(); }
+    else { return realFetch.apply(this, arguments); }
+    return reply(body);
+  };
+  window.__report = function () { var st = now - 400; return { incident: { id: 7, uid: 'anna', client: 'abc', ua: 'Mozilla/5.0 mirall/3.13.1', ip: '192.168.1.42', started: st, lastSeen: st + 44, score: 92, files: 214, reasons: ['volume', 'ransom_names', 'recovery_destruction'], sample: [], status: 'rewound', opId: 3 },
+    generated: now, operation: { id: 3, folder: '/', target: st - 1, created: st + 240, counts: { restore: 96, trash: 108 }, status: 'done' }, freezes: [], moments: [{ ts: st, what: 'attack_start' }, { ts: st + 41, what: 'frozen_device' }, { ts: st + 240, what: 'rewound', n: 204 }], timeline: [-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(function (k) { var at = k >= 0 && k <= 1; return { ts: st + k * 60, total: at ? (k === 0 ? 96 : 118) : (k < 0 ? [2, 0, 4, 1, 3][k + 5] : 0), flagged: at ? (k === 0 ? 88 : 104) : 0, create: 0, write: 0, rename: 0, delete: 0, copy: 0, rewind: k === 4 ? 204 : 0 }; }), affected: ['/Family/invoice-6.pdf.locked', '/Family/photo-5.jpg.locked', '/Family/letter-4.txt.locked', '/Family/README_DECRYPT.txt', '/Documents/budget-2027.ods.locked', '/Projects/plan.xlsx.locked'].map(function (p, i) { return { path: p, action: i === 3 ? 'create' : 'write', ts: st + 40 - i * 3, signals: i === 3 ? ['ransom_note'] : ['ransom_names', 'encrypted_content'] }; }), affectedTotal: 214, decoysHit: 1,
+    stats: { events: 214, flagged: 192, byAction: { create: 108, write: 1, delete: 105 }, timeToContain: 41, duration: 44 }, integrity: { state: 'ok', checkedAt: now - 600, started: now - 20 * 86400, legacyRows: 858, anchor: 'rwa1:412:' + now + ':6a153a16ad63671a246419e5703b9ac510fcf86566505861d64f2d6964e5c1f1' } }; };
+  window.addEventListener('load', function () {
+    function click(sel, wait) { setTimeout(function () { var b = document.querySelector(sel); if (b) { b.click(); } }, wait); }
+    if (state === 'security') { click('#rw-tab-security', 400); }
+    if (state === 'radar') { click('#rw-tab-radar', 400); }
+    if (state === 'drill' || state === 'drillrun') { click('#rw-tab-security', 400); setTimeout(function () { var d = document.querySelector('.rw-adrill'); if (d) { d.scrollIntoView({ block: 'start' }); } }, 1500); }
+    if (state === 'drillrun') { click('.rw-adrill .rw-btn-go', 1800); }
+    if (state === 'lockdown') { click('#rw-tab-security', 400); click('.rw-lock-card .rw-btn-danger', 1500); }
+    if (state === 'report') { setTimeout(function () { window.RW_APP.openReport(7); }, 800); }
+  });
+}());
+</script>
+<script src="../../js/rw-i18n.js"></script>
+<script src="../../js/rw-gauge.js"></script>
+<script src="../../js/rw-radar.js"></script>
+<script src="../../js/rw-app.js"></script>
+<script src="../../js/rw-center.js"></script>
+</body>
+</html>

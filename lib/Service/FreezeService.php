@@ -15,7 +15,10 @@ class FreezeService {
 	/** @var array<string,list<array{client:?string}>> per request cache of active freezes per user */
 	private static array $cache = [];
 
-	public function __construct(private IDBConnection $db) {
+	/** accounts frozen during this request: the storage wrapper was not installed yet, so their writes of this request went through and must stay in the journal */
+	private static array $fresh = [];
+
+	public function __construct(private IDBConnection $db, private ChainService $chain) {
 	}
 
 	/** active freezes of a user: list of ['client' => null|string] */
@@ -29,6 +32,10 @@ class FreezeService {
 		return self::$cache[$uid] = $q->executeQuery()->fetchAll();
 	}
 
+	public function frozenThisRequest(string $uid): bool {
+		return isset(self::$fresh[$uid]);
+	}
+
 	public function isFrozen(string $uid, string $client): bool {
 		foreach ($this->active($uid) as $f) {
 			if ($f['client'] === null || $f['client'] === '' || $f['client'] === $client) {
@@ -38,16 +45,58 @@ class FreezeService {
 		return false;
 	}
 
+	/** an exfiltration freeze (reason "exfil…") also blocks reading and downloading: a read only device would still be able to copy everything out */
+	public function isReadBlocked(string $uid, string $client): bool {
+		foreach ($this->active($uid) as $f) {
+			if (str_starts_with((string)$f['reason'], 'exfil') && ($f['client'] === null || $f['client'] === '' || $f['client'] === $client)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public function hasReason(string $uid, string $prefix): bool {
+		foreach ($this->active($uid) as $f) {
+			if (str_starts_with((string)$f['reason'], $prefix)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** release only the freezes of one device (the attack drill must not lift a real freeze of the same account) */
+	public function releaseClient(string $uid, string $client, int $now): int {
+		$q = $this->db->getQueryBuilder();
+		$n = $q->update('rw_freeze')->set('ended', $q->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->isNull('ended'))->andWhere($q->expr()->eq('client', $q->createNamedParameter($client)))->executeStatement();
+		unset(self::$cache[$uid]);
+		return $n;
+	}
+
+	/** release freezes of an account that started at or after $since (whole account freezes of the drill) */
+	public function releaseSince(string $uid, int $since, int $now): int {
+		$q = $this->db->getQueryBuilder();
+		$n = $q->update('rw_freeze')->set('ended', $q->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->isNull('ended'))->andWhere($q->expr()->gte('started', $q->createNamedParameter($since, IQueryBuilder::PARAM_INT)))->executeStatement();
+		unset(self::$cache[$uid]);
+		return $n;
+	}
+
 	public function freeze(string $uid, ?string $client, string $reason, int $score, int $now, string $by = 'auto'): void {
 		foreach ($this->active($uid) as $f) {
 			if (($f['client'] ?? null) === $client) {
-				return;
+				// a reading block (exfiltration) is added to a plain write freeze of the same device
+				if (!(str_starts_with($reason, 'exfil') && !str_starts_with((string)$f['reason'], 'exfil'))) {
+					return;
+				}
 			}
 		}
 		$q = $this->db->getQueryBuilder();
 		$q->insert('rw_freeze')->values(['uid' => $q->createNamedParameter($uid), 'client' => $q->createNamedParameter($client), 'reason' => $q->createNamedParameter(mb_substr($reason, 0, 64)),
 			'score' => $q->createNamedParameter($score, IQueryBuilder::PARAM_INT), 'started' => $q->createNamedParameter($now, IQueryBuilder::PARAM_INT), 'by_who' => $q->createNamedParameter(mb_substr($by, 0, 64))])->executeStatement();
 		unset(self::$cache[$uid]);
+		self::$fresh[$uid] = true;
+		$this->chain->record('freeze', $uid, null, ['client' => $client, 'reason' => mb_substr($reason, 0, 64), 'score' => $score, 'by' => $by], $now);
 	}
 
 	public function release(string $uid, int $now): int {
@@ -56,6 +105,7 @@ class FreezeService {
 			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->andWhere($q->expr()->isNull('ended'))->executeStatement();
 		unset(self::$cache[$uid]);
 		if ($n > 0) {
+			$this->chain->record('unfreeze', $uid, null, ['released' => $n], $now);
 			// nothing is frozen any more: its incidents stay open (rewind or dismiss them) but no longer show "frozen"
 			$u = $this->db->getQueryBuilder();
 			$u->update('rw_incident')->set('status', $u->createNamedParameter('open'))

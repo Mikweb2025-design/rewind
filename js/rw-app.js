@@ -110,8 +110,9 @@
   /* ---------- api ---------- */
   function token() { return doc.head.getAttribute('data-requesttoken') || (root.OC && root.OC.requestToken) || ''; }
   function url(path) { return root.OC && root.OC.generateUrl ? root.OC.generateUrl('/apps/rewind' + path) : '/index.php/apps/rewind' + path; }
-  function api(method, path, body) {
+  function api(method, path, body, extra) {
     var init = { method: method, credentials: 'same-origin', headers: { Accept: 'application/json', requesttoken: token(), 'OCS-APIRequest': 'true' } };
+    if (extra) { Object.keys(extra).forEach(function (k) { init.headers[k] = extra[k]; }); }
     if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
     return root.fetch(url(path), init).then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error('http ' + r.status); e.data = j; throw e; } return j; }); });
   }
@@ -123,7 +124,7 @@
 
   /* ---------- state ---------- */
   var RANGES = { '6h': 6, '24h': 24, '7d': 168, '30d': 720 };
-  var st = { status: null, folder: '/', range: '24h', ts: null, hist: null, preview: null, incident: null, busy: false, picker: null, last: null, drill: null };
+  var st = { tab: 'protect', status: null, folder: '/', range: '24h', ts: null, hist: null, preview: null, incident: null, busy: false, picker: null, last: null, drill: null };
   var ui = {};
 
   /* ---------- hero ---------- */
@@ -163,6 +164,11 @@
     }
     if (s.frozen) {
       chips.push(h('button', { class: 'rw-btn rw-btn-light', type: 'button', text: '🔓 ' + t('unfreeze'), onclick: function () { if (root.confirm(t('unfreeze_confirm'))) { api('POST', '/api/unfreeze', {}).then(function () { reload(false); }); } } }));
+    }
+    if (s.lockdown) {
+      chips.push(h('span', { class: 'rw-pill rw-pill-lock', text: '🔒 ' + t('lk_pill') }));
+    } else if (s.available && s.enabled) {
+      chips.push(h('button', { class: 'rw-btn rw-btn-ghost rw-btn-sm', type: 'button', text: '🚨 ' + t('lk_button_short'), onclick: function () { showTab('security'); } }));
     }
     var stats = null;
     if (s.available && s.enabled) {
@@ -733,6 +739,8 @@
       m.tools.appendChild(h('button', { class: 'rw-btn rw-btn-sm rw-btn-outline', type: 'button', text: '⬇ JSON', onclick: function () {
         var a = h('a', { href: 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(r, null, 2)), download: 'rewind-incident-' + id + '.json' }); doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
       } }));
+      m.tools.appendChild(h('a', { class: 'rw-btn rw-btn-sm rw-btn-outline', href: url('/api/incident/' + id + '/export?format=html'), target: '_blank', rel: 'noopener', text: '🧾 ' + t('rep_signed') }));
+      m.tools.appendChild(h('a', { class: 'rw-btn rw-btn-sm rw-btn-outline', href: url('/api/incident/' + id + '/export?format=json'), text: '⬇ ' + t('rep_signed_json') }));
       var kpi = function (v, l, cls) { return h('div', { class: 'rw-kpi ' + (cls ? 'rw-kpi-' + cls.replace('rw-', '') : '') }, [h('b', { text: v }), h('span', { text: l })]); };
       m.body.appendChild(h('div', { class: 'rw-rep-head rw-is-' + i.status }, [
         h('div', { class: 'rw-rep-badge', 'aria-hidden': 'true' }, [shieldSvg()]),
@@ -759,28 +767,73 @@
             h('td', {}, f.signals.map(function (sg) { return h('span', { class: 'rw-tag rw-tag-bad', text: t('reason_' + sg) }); }))]);
         }))])]));
       if (r.affected.length > 150) { m.body.appendChild(h('p', { class: 'rw-muted', text: t('rep_more', { n: r.affected.length - 150 }) })); }
+      var ig = r.integrity || {};
+      m.body.appendChild(h('h3', { class: 'rw-m-h3', text: t('rep_integrity') }));
+      m.body.appendChild(h('div', { class: 'rw-rep-integrity rw-ig-' + (ig.state || 'unknown') }, [h('b', { text: t('ig_state_' + (ig.state || 'unknown')) + (ig.checkedAt ? ' · ' + fmtDate(ig.checkedAt) : '') }),
+        h('p', { class: 'rw-muted', text: ig.started ? t('ig_since', { date: fmtDate(ig.started), n: ig.legacyRows || 0 }) : t('ig_none') }), ig.anchor ? h('p', { class: 'rw-muted' }, [t('ig_anchor') + ' ', h('code', { text: ig.anchor })]) : null,
+        h('p', { class: 'rw-muted', text: t('rep_integrity_hint') })]));
       m.body.appendChild(h('p', { class: 'rw-m-note', text: t('rep_generated', { date: fmtDate(r.generated) }) }));
     }).catch(function () { clear(m.body).appendChild(emptyEl('clock', t('err'))); });
   }
 
   /* ---------- page ---------- */
+  var TABS = [['protect', '⏪', 'tab_protect'], ['security', '🛡', 'tab_security'], ['radar', '📡', 'tab_radar']];
+  function tabsEl() {
+    var bar = h('div', { class: 'rw-tabs', role: 'tablist' }, TABS.map(function (x) {
+      return h('button', { class: 'rw-tab', type: 'button', role: 'tab', id: 'rw-tab-' + x[0], 'aria-controls': 'rw-pane-' + x[0], 'aria-selected': x[0] === st.tab ? 'true' : 'false', onclick: function () { showTab(x[0]); } }, [h('span', { 'aria-hidden': 'true', text: x[1] }), h('span', { text: t(x[2]) })]);
+    }));
+    bar.addEventListener('keydown', function (e) {
+      var k = TABS.map(function (x) { return x[0]; }), i = k.indexOf(st.tab);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { var n = k[(i + (e.key === 'ArrowRight' ? 1 : k.length - 1)) % k.length]; showTab(n); var b = doc.getElementById('rw-tab-' + n); if (b) { b.focus(); } e.preventDefault(); }
+    });
+    return bar;
+  }
+  function showTab(name) {
+    if (!ui.panes || !ui.panes[name]) { return; }
+    st.tab = name;
+    TABS.forEach(function (x) {
+      var p = ui.panes[x[0]], b = doc.getElementById('rw-tab-' + x[0]);
+      if (b) { b.setAttribute('aria-selected', x[0] === name ? 'true' : 'false'); b.tabIndex = x[0] === name ? 0 : -1; }
+      if (x[0] === name) { p.removeAttribute('hidden'); } else { p.setAttribute('hidden', 'hidden'); }
+    });
+    var C = root.RW_CENTER;
+    if (name === 'security' && C && !ui.sec) { ui.sec = C.buildSecurity(ui.panes.security, st.status); }
+    if (C && name === 'radar') { if (!ui.rad) { ui.rad = C.buildRadar(ui.panes.radar, st.status); } ui.rad.show(); } else if (ui.rad) { ui.rad.hide(); }
+    if (root.history && root.history.replaceState && name !== 'protect') { root.history.replaceState(null, '', '#' + name); }
+  }
   function render() {
-    var s = st.status, page = clear(ui.root);
+    var s = st.status, page = clear(ui.root), ok = s.available && s.enabled;
+    if (ui.rad) { ui.rad.destroy(); } if (ui.sec) { ui.sec.destroy(); }
+    ui.rad = null; ui.sec = null;
     ui.hero = heroEl(s); page.appendChild(ui.hero);
-    if (s.available && s.enabled) {
-      page.appendChild(navEl([['rw-machine', '⏪', 'nav_machine'], ['rw-sec-activity', '⚡', 'nav_activity'], ['rw-sec-drill', '🧪', 'nav_drill'], ['rw-sec-incidents', '🛡', 'nav_incidents']]));
+    var protect = h('div', { class: 'rw-pane', id: 'rw-pane-protect', role: 'tabpanel', 'aria-labelledby': 'rw-tab-protect' });
+    if (ok) {
+      page.appendChild(tabsEl());
+      protect.appendChild(navEl([['rw-machine', '⏪', 'nav_machine'], ['rw-sec-activity', '⚡', 'nav_activity'], ['rw-sec-drill', '🧪', 'nav_drill'], ['rw-sec-incidents', '🛡', 'nav_incidents']]));
     }
-    s.incidents.forEach(function (i) { page.appendChild(incidentEl(i)); });
-    if (s.available && s.enabled) {
-      page.appendChild(buildMachine());
+    s.incidents.forEach(function (i) { protect.appendChild(incidentEl(i)); });
+    if (ok) {
+      protect.appendChild(buildMachine());
       ui.activityBox = h('div', {}, [h('div', { class: 'rw-sk rw-sk-row' }), h('div', { class: 'rw-sk rw-sk-row' })]);
-      page.appendChild(h('div', { class: 'rw-section', id: 'rw-sec-activity' }, [h('h3', { text: t('activity_title') }), ui.activityBox]));
-      page.appendChild(drillEl());
-      page.appendChild(incidentsEl(s.recentIncidents || []));
-      var hi = historyEl(s.operations); if (hi) { page.appendChild(hi); }
+      protect.appendChild(h('div', { class: 'rw-section', id: 'rw-sec-activity' }, [h('h3', { text: t('activity_title') }), ui.activityBox]));
+      protect.appendChild(drillEl());
+      protect.appendChild(incidentsEl(s.recentIncidents || []));
+      var hi = historyEl(s.operations); if (hi) { protect.appendChild(hi); }
       loadDrill();
     }
+    page.appendChild(protect);
+    ui.panes = { protect: protect };
+    if (ok) {
+      ui.panes.security = h('div', { class: 'rw-pane', id: 'rw-pane-security', role: 'tabpanel', 'aria-labelledby': 'rw-tab-security', hidden: 'hidden' });
+      ui.panes.radar = h('div', { class: 'rw-pane', id: 'rw-pane-radar', role: 'tabpanel', 'aria-labelledby': 'rw-tab-radar', hidden: 'hidden' });
+      page.appendChild(ui.panes.security); page.appendChild(ui.panes.radar);
+      showTab(st.tab || 'protect');
+    }
     page.appendChild(h('p', { class: 'rw-foot', text: t('footer') }));
+  }
+  /** only the hero (e.g. after a lockdown or a drill): the tab content stays as it is */
+  function refreshHero() {
+    return api('GET', '/api/status').then(function (s) { st.status = s; if (ui.hero && ui.hero.parentNode) { var n = heroEl(s); ui.hero.parentNode.replaceChild(n, ui.hero); ui.hero = n; } });
   }
   function reload(soft) {
     return api('GET', '/api/status').then(function (s) {
@@ -792,6 +845,8 @@
     }).catch(function () { clear(ui.root).appendChild(h('div', { class: 'rw-empty', text: t('err') })); });
   }
   function handleHash() {
+    var tb = /^#(security|radar)/.exec(root.location.hash || '');
+    if (tb) { root.setTimeout(function () { showTab(tb[1]); }, 0); return; }
     if (/^#drill/.test(root.location.hash || '')) { root.setTimeout(function () { var d = doc.getElementById('rw-sec-drill'); if (d) { d.scrollIntoView({ block: 'start' }); } }, 300); return; }
     var m = /^#incident\/(\d+)/.exec(root.location.hash || '');
     if (!m) { return; }
@@ -803,7 +858,13 @@
     reload(false);
   }
 
+  root.RW_APP = { h: h, svg: svg, clear: clear, t: t, api: api, toast: toast, modal: modal, fmtDate: fmtDate, fmtClock: fmtClock, fmtDur: fmtDur, fmtBytes: fmtBytes, reduce: reduce, lang: lang, st: st,
+    reload: function (soft) { return reload(soft); }, refreshHero: refreshHero, tab: showTab, openIncident: function (i) { showTab('protect'); chooseIncident(i); }, openReport: function (id) { openReport(id); } };
   root.RW_TEST = { ago: ago, deviceName: deviceName, t: t, clamp: clamp, fmtBytes: fmtBytes, fmtDur: fmtDur, sideRows: sideRows, entropyLabel: entropyLabel, gaugeOffset: gaugeOffset, groupByDay: groupByDay };
   if (typeof module !== 'undefined') { module.exports = root.RW_TEST; }
-  if (doc && doc.readyState !== undefined && typeof module === 'undefined') { if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', init); } else { init(); } }
+  // after every deferred script (rw-center, rw-gauge, rw-radar) has run
+  if (doc && doc.readyState !== undefined && typeof module === 'undefined') {
+    var started = false, go = function () { if (!started) { started = true; init(); } };
+    if (doc.readyState === 'complete') { go(); } else { doc.addEventListener('DOMContentLoaded', go); root.addEventListener('load', go); }
+  }
 }(typeof window !== 'undefined' ? window : globalThis));

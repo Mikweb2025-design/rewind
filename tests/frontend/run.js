@@ -41,7 +41,7 @@ ok(T.gaugeOffset(100, 300) === 0 && T.gaugeOffset(0, 300) === 300 && T.gaugeOffs
   ok(g.length === 3 && g[0].day === 'today' && g[0].items.length === 2 && g[1].day === 'yesterday' && typeof g[2].day === 'number', 'groupByDay');
 }
 // every string the scripts ask for exists (literal keys and the dynamic families)
-for (const f of ['rw-app.js', 'rw-admin.js', 'rw-dashboard.js', 'rw-files.js']) {
+for (const f of ['rw-app.js', 'rw-admin.js', 'rw-dashboard.js', 'rw-files.js', 'rw-center.js']) {
   const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
   for (const m of src.matchAll(/\bt\('([a-z0-9_]+)'(?!\s*\+)/g)) { ok(m[1] in S.en, 'string ' + m[1] + ' used in ' + f); }
 }
@@ -118,6 +118,42 @@ const covIds = [...fs.readFileSync(path.join(root, 'lib/Domain/Coverage.php'), '
 ok(covIds.length >= 13, 'coverage ids found in Coverage.php');
 for (const id of covIds) { ok(('cov_' + id) in S.en, 'string cov_' + id); }
 for (const r of ['volume', 'ransom_names', 'ransom_note', 'encrypted_content', 'replace_pattern', 'canary', 'canary_touched']) { ok(('reason_' + r) in S.en, 'string reason_' + r); }
+
+// 0.4.0 Security Center: helpers, every family of dynamic strings, the posture keys of the PHP side
+{
+  const C = require(path.join(root, 'js/rw-center.js'));
+  ok(C.fmtSec(1840) === '1.8' && C.fmtSec(null) === '–' && C.fmtSec(0) === '0.0', 'fmtSec');
+  ok(C.stageIndex('setup') === 0 && C.stageIndex('restore') === 2 && C.stageIndex('done') === 5, 'stageIndex');
+  ok(C.scoreTone(90) === 'ok' && C.scoreTone(60) === 'warn' && C.scoreTone(10) === 'bad', 'scoreTone');
+  const chk = (st, fix) => ({ id: 'x', status: st, fix });
+  ok(C.fixPlan(chk('ok', { kind: 'setting', key: 'shield_mode' }), {}, true).length === 0, 'no fix for ok checks');
+  ok(C.fixPlan(chk('bad', { kind: 'setting', key: 'shield_mode' }), {}, true)[0].type === 'setting' && C.fixPlan(chk('bad', { kind: 'setting', key: 'shield_mode' }), {}, false).length === 0, 'one click setting only for admins');
+  ok(C.fixPlan(chk('bad', { kind: 'setting', key: 'alert_email' }), {}, true)[0].type === 'email', 'e-mail fix asks for an address');
+  ok(C.fixPlan(chk('warn', { kind: 'link', key: 'twofactor' }), {}, false)[0].to === 'security', 'link fix');
+  ok(C.fixPlan({ id: 'app_passwords', status: 'warn', fix: { kind: 'link', key: 'security' } }, { app_passwords: 'stale_tokens' }, false).some((p) => p.type === 'action' && p.id === 'stale_tokens'), 'extra one click action');
+  for (const k of ['ok', 'warn', 'bad', 'na']) { ok(('sec_st_' + k) in S.en, 'sec_st_' + k); }
+  for (const k of ['good', 'warn', 'bad']) { ok(('ad_level_' + k) in S.en && ('ad_verdict_' + k) in S.en, 'drill level ' + k); }
+  for (const k of ['ok', 'broken', 'unknown']) { ok(('ig_state_' + k) in S.en, 'ig_state_' + k); }
+  for (const k of ['hash_mismatch', 'prev_mismatch', 'seq_gap', 'missing_anchor', 'journal_changed']) { ok(('ig_why_' + k) in S.en, 'ig_why_' + k); }
+  for (const k of ['frozen', 'incident_open', 'running', 'off', 'step']) { ok(('ad_err_' + k) in S.en, 'ad_err_' + k); }
+  for (const k of ['warn', 'client', 'revoke']) { ok(('a_ex_mode_' + k) in S.en, 'a_ex_mode_' + k); }
+  for (const k of ['frozen', 'all']) { ok(('a_ch_level_' + k) in S.en, 'a_ch_level_' + k); }
+  for (const k of ['download', 'share_link', 'share', 'trash_purge', 'ver_delete']) { ok(('act_' + k) in S.en, 'act_' + k); }
+  for (const k of ['mass_download', 'bulk_public_links', 'mass_external_share', 'trash_purge', 'version_purge', 'recovery_destruction', 'recovery_purge', 'lockdown', 'attack_drill']) { ok(('reason_' + k) in S.en, 'reason_' + k); }
+  for (const k of ['lockdown', 'lockdown_lifted']) { ok(('mo_' + k) in S.en, 'mo_' + k); }
+  // what AttackDrill::verdict can say
+  const ad = fs.readFileSync(path.join(root, 'lib/Domain/AttackDrill.php'), 'utf8');
+  for (const m of ad.matchAll(/\$(?:facts|advice)\[\] = '([a-z_]+)'/g)) { ok(('ad_f_' + m[1]) in S.en || ('ad_a_' + m[1]) in S.en, 'drill text ' + m[1]); }
+  // every key of the PHP posture class exists in the three languages
+  const po = fs.readFileSync(path.join(root, 'lib/Domain/Posture.php'), 'utf8');
+  for (const id of [...po.matchAll(/^\t\t'([a-z_]+)' => \[\d+, \[/gm)].map((m) => m[1])) {
+    for (const k of ['title', 'detail.ok', 'detail.warn', 'detail.bad', 'fix']) { ok(('posture.' + id + '.' + k) in S.en, 'posture.' + id + '.' + k); }
+  }
+  ok('posture.na.detail' in S.en, 'posture.na.detail');
+  // Exfil signal kinds are incident reasons
+  const ex = fs.readFileSync(path.join(root, 'lib/Domain/Exfil.php'), 'utf8');
+  for (const m of ex.matchAll(/public const [A-Z_]+ = '([a-z_]+)';/g)) { if (!['download', 'share_create', 'share_public_create', 'trash_empty', 'version_delete', 'file_delete'].includes(m[1])) { ok(('reason_' + m[1]) in S.en, 'reason_' + m[1]); } }
+}
 
 if (failed) { console.error(failed + ' frontend check(s) failed'); process.exit(1); }
 console.log('OK: frontend checks passed (' + keys.length + ' strings x 3 languages)');

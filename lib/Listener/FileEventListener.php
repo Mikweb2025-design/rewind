@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Rewind\Listener;
 
+use OCA\Rewind\Domain\AttackDrill;
 use OCA\Rewind\Domain\Canary;
 use OCA\Rewind\Domain\Entropy;
 use OCA\Rewind\Domain\Signals;
@@ -37,6 +38,9 @@ class FileEventListener implements IEventListener {
 	/** paths created in this request: the write event that follows a create is not a second change */
 	private static array $created = [];
 	private static int $analysed = 0;
+	/** set by the attack drill in occ (no HTTP request): every file event of this process counts for the drill device */
+	public static ?string $clientOverride = null;
+	private static ?array $drillNonce = null;
 
 	public function __construct(private Journal $journal, private Config $config, private IncidentService $incidents, private IUserSession $session, private IRequest $request, private LoggerInterface $logger,
 		private CanaryService $canary, private FreezeService $freeze) {
@@ -45,7 +49,7 @@ class FileEventListener implements IEventListener {
 	public function handle(Event $event): void {
 		$placing = CanaryService::$placing;
 		// Rewind placing its own decoy files: not a change of the user
-		if (!$this->config->get('enabled') || $placing) {
+		if (!$this->config->get('enabled') || $placing || Journal::$mute) {
 			return;
 		}
 		try {
@@ -97,7 +101,7 @@ class FileEventListener implements IEventListener {
 		[$uid, $path] = $p;
 		$client = self::client($this->request);
 		// if this client is already frozen, don't journal refused operations (they add noise to incident counts)
-		if ($this->freeze->isFrozen($uid, $client)) {
+		if ($this->freeze->isFrozen($uid, $client) && !$this->freeze->frozenThisRequest($uid)) {
 			return;
 		}
 		$oldPath = null;
@@ -135,9 +139,15 @@ class FileEventListener implements IEventListener {
 					$size = $node->getSize();
 					if ($size >= 1024 && $action !== 'rename') {
 						self::$analysed++;
-						$h = $node->fopen('r');
-						$sample = $h ? (string)fread($h, 4096) : '';
-						$h && fclose($h);
+						// Rewind reading the file itself is not a download
+						Journal::$mute = true;
+						try {
+							$h = $node->fopen('r');
+							$sample = $h ? (string)fread($h, 4096) : '';
+							$h && fclose($h);
+						} finally {
+							Journal::$mute = false;
+						}
 						$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 						if (Entropy::looksEncrypted($ext, $sample)) {
 							$flags |= Journal::F_ENCRYPTED;
@@ -149,7 +159,7 @@ class FileEventListener implements IEventListener {
 		}
 		$ts = time();
 		$client = self::client($this->request);
-		$ua = (string)$this->request->getHeader('User-Agent');
+		$ua = $client === AttackDrill::CLIENT ? AttackDrill::UA : (string)$this->request->getHeader('User-Agent');
 		$ip = $this->request->getRemoteAddress();
 		// decoy files: a rewind repairing them (op set) never trips the shield
 		$trip = Journal::$op === null && $this->canary->enabled() ? Canary::classify($action, $path, $oldPath, $ua) : null;
@@ -172,8 +182,29 @@ class FileEventListener implements IEventListener {
 		}
 	}
 
+	private static function drillActive(string $given): bool {
+		self::$drillNonce ??= (function (): array {
+			try {
+				$v = \OCP\Server::get(\OCP\IAppConfig::class)->getValueString('rewind', 'drill_nonce', '', true);
+			} catch (\Throwable) {
+				$v = '';
+			}
+			$p = explode(':', $v);
+			return ['nonce' => $p[0], 'until' => (int)($p[1] ?? 0)];
+		})();
+		return self::$drillNonce['nonce'] !== '' && self::$drillNonce['until'] > time() && hash_equals(self::$drillNonce['nonce'], $given);
+	}
+
 	/** short device id: stable for one app/IP combination (the session id changes with every request on WebDAV) */
 	public static function client(IRequest $request): string {
+		if (self::$clientOverride !== null) {
+			return self::$clientOverride;
+		}
+		// the attack drill of the admin page marks its own requests with a one time header (valid while a drill runs): its own "device"
+		$h = (string)$request->getHeader('X-Rewind-Drill');
+		if ($h !== '' && self::drillActive($h)) {
+			return AttackDrill::CLIENT;
+		}
 		$ua = (string)$request->getHeader('User-Agent');
 		$ua = preg_replace('#/[\d.]+#', '', $ua) ?? $ua;
 		$ip = $request->getRemoteAddress();

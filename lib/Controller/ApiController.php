@@ -16,6 +16,7 @@ use OCA\Rewind\Service\DrillService;
 use OCA\Rewind\Service\FreezeService;
 use OCA\Rewind\Service\IncidentService;
 use OCA\Rewind\Service\Journal;
+use OCA\Rewind\Service\LockdownService;
 use OCA\Rewind\Service\ReportService;
 use OCA\Rewind\Service\RewindService;
 use OCP\AppFramework\Controller;
@@ -43,6 +44,7 @@ class ApiController extends Controller {
 		private CompareService $compare,
 		private DrillService $drill,
 		private ReportService $report,
+		private LockdownService $lockdown,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -71,7 +73,7 @@ class ApiController extends Controller {
 			'uid' => $uid, 'now' => $now, 'enabled' => (bool)$this->config->get('enabled'), 'mode' => $this->config->get('mode'),
 			'available' => RewindService::available(), 'journalFrom' => $oldest, 'frozen' => $frozen !== [], 'frozenAll' => array_reduce($frozen, fn ($c, $f) => $c || $f['client'] === null, false),
 			'incidents' => $open, 'recentIncidents' => array_slice($this->incidents->list($uid, 5), 0, 5), 'operations' => $this->rewind->operations($uid, 10),
-			'retentionDays' => $this->config->get('retention_days'), 'canary' => $this->canary->enabled(), 'drill' => $this->drillLatest($uid),
+			'retentionDays' => $this->config->get('retention_days'), 'canary' => $this->canary->enabled(), 'drill' => $this->drillLatest($uid), 'lockdown' => $this->lockdown->active($uid), 'isAdmin' => \OCP\Server::get(\OCP\IGroupManager::class)->isAdmin($uid),
 		]);
 	}
 
@@ -182,6 +184,9 @@ class ApiController extends Controller {
 		if ($i->getStatus() !== Http::STATUS_OK) {
 			return $i;
 		}
+		if ($this->lockdown->active($this->uid()) !== null) {
+			return new JSONResponse(['error' => 'lockdown'], Http::STATUS_FORBIDDEN);
+		}
 		$this->incidents->setStatus($id, 'dismissed');
 		$this->freeze->release($this->uid(), $this->time->getTime());
 		$this->freeze->mark($this->uid(), $this->time->getTime(), 'dismissed');
@@ -191,6 +196,10 @@ class ApiController extends Controller {
 	/** an account is unfrozen by its owner (the page asks for confirmation); admins can do it for everybody on the admin page */
 	#[NoAdminRequired]
 	public function unfreeze(): JSONResponse {
+		// a lockdown is lifted by an administrator only (the session that asks might be the attacker's)
+		if ($this->lockdown->active($this->uid()) !== null) {
+			return new JSONResponse(['error' => 'lockdown'], Http::STATUS_FORBIDDEN);
+		}
 		return new JSONResponse(['released' => $this->freeze->release($this->uid(), $this->time->getTime())]);
 	}
 
@@ -246,6 +255,10 @@ class ApiController extends Controller {
 		if ($i === null || $i['uid'] !== $this->uid()) {
 			return new JSONResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
 		}
-		return new JSONResponse($this->report->build($i, $this->time->getTime()));
+		$app = \OCP\Server::get(\OCP\IAppConfig::class);
+		$chain = \OCP\Server::get(\OCA\Rewind\Service\ChainService::class);
+		$integrity = ['state' => $app->getValueString('rewind', 'chain_state', 'unknown', true), 'checkedAt' => $app->getValueInt('rewind', 'chain_checked', 0, true) ?: null, 'started' => $this->config->get('chain_started') ?: null,
+			'legacyRows' => $this->config->get('chain_legacy_id'), 'anchor' => $chain->lastAnchor()];
+		return new JSONResponse($this->report->build($i, $this->time->getTime()) + ['integrity' => $integrity]);
 	}
 }
